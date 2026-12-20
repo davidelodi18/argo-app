@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Argo</title>
+<meta name="theme-color" content="#0b0f19">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Argo">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root {
+    --bg: #0b0f19; --card: #141a29; --card2: #1b2234; --line: #26304a;
+    --text: #e8ecf4; --muted: #8b96ad; --accent: #5eead4; --accent-ink: #062a26;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px); }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  header img { width: 44px; height: 44px; border-radius: 12px; }
+  header h1 { font-size: 24px; margin: 0; letter-spacing: .5px; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 10px; }
+  textarea { width: 100%; min-height: 120px; resize: vertical; background: var(--card2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; outline: none; }
+  textarea:focus { border-color: var(--accent); }
+  .row { display: flex; gap: 10px; margin-top: 10px; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+  .btn-main { flex: 1; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .btn-main:disabled { opacity: .4; }
+  .btn-icon { background: var(--card2); color: var(--text); border: 1px solid var(--line); min-width: 52px; font-size: 20px; }
+  .btn-icon.rec { background: var(--danger); border-color: var(--danger); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .6; } }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; min-height: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--card2); color: var(--text); border: 1px solid var(--line); padding: 8px 12px;
+    border-radius: 999px; font-size: 14px; }
+  .chip:active { border-color: var(--accent); }
+  .repos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .repo { display: flex; align-items: center; gap: 8px; background: var(--card2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 10px; font-size: 14px; user-select: none; }
+  .repo input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+  .repo small { color: var(--muted); display: block; font-size: 11px; line-height: 1.2; }
+  .repo.on { border-color: var(--accent); }
+  details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary .label { margin: 0; }
+  details[open] summary { margin-bottom: 10px; }
+  .count { color: var(--accent); font-size: 13px; }
+  .hist { list-style: none; padding: 0; margin: 0; }
+  .hist li { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 10px; align-items: flex-start; }
+  .hist li:first-child { border-top: 0; padding-top: 0; }
+  .hist .txt { flex: 1; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .hist .meta { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .hist button { background: var(--card2); color: var(--text); border: 1px solid var(--line); padding: 6px 10px; font-size: 13px; border-radius: 9px; }
+  .empty { color: var(--muted); font-size: 14px; }
+  .link { color: var(--muted); font-size: 13px; text-align: center; margin-top: 6px; }
+  .link a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="icon-180.png" alt="">
+    <div>
+      <h1>Argo</h1>
+      <p>Il tuo assistente e i suoi agenti</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <p class="label">Cosa devo fare?</p>
+    <textarea id="req" placeholder="Es. Fammi il riepilogo delle spese di dicembre"></textarea>
+    <div class="row">
+      <button class="btn-icon" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
+      <button class="btn-main" id="send" disabled>Invia ad Argo</button>
+    </div>
+    <div class="hint" id="hint"></div>
+  </section>
+
+  <section class="card">
+    <p class="label">Richieste rapide</p>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="card">
+    <details id="repoBox">
+      <summary><span class="label">App su cui lavorare</span><span class="count" id="repoCount"></span></summary>
+      <div class="repos" id="repos"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <p class="label">Ultime richieste</p>
+    <ul class="hist" id="hist"></ul>
+  </section>
+
+  <p class="link"><a href="https://claude.ai/code" target="_blank" rel="noopener">Apri le sessioni di Code →</a></p>
+</div>
+
+<script>
+const OWNER = "davidelodi18";
+const HOME_REPO = "argo";
+
+const REPOS = [
+  ["contpersonal", "Contabilità personale"],
+  ["contconsolidata", "Contabilità consolidata"],
+  ["family", "Finanze famiglia"],
+  ["Finance", "Finanza / mercati"],
+  ["bets", "Surebet"],
+  ["voli", "Voli"],
+  ["rassegna", "Rassegna"],
+  ["notes", "Appunti"],
+  ["calendar", "Calendario"],
+  ["personalhub", "Hub app"],
+  ["pianoalimentare", "Piano alimentare"],
+  ["guardaroba", "Guardaroba"],
+  ["gradus", "Gradus"],
+  ["Chess", "Scacchi"],
+  ["Fanta", "Fantacalcio"],
+  ["iceland", "Islanda"],
+  ["argo-app", "Questa app"]
+];
+
+const QUICK = [
+  { label: "📈 Briefing mercati", text: "Fammi il briefing dei mercati di oggi: indici principali, cosa si è mosso e perché, cosa guardare domani.", repos: [] },
+  { label: "💶 Spese del mese", text: "Fammi il riepilogo delle spese di questo mese dalla mia contabilità personale: totali per categoria e differenze rispetto al mese scorso.", repos: ["contpersonal"] },
+  { label: "🛠️ Stato delle app", text: "Controlla le mie app (repo selezionate): dimmi se ci sono errori evidenti, cose da sistemare e 3 miglioramenti utili. Non modificare niente finché non ti dico ok.", repos: [] },
+  { label: "🎪 Prossimi eventi", text: "Fammi il punto su Pro Loco, Festival Fabbrico e Torneo del Prete: prossime scadenze e cose da fare, in ordine di urgenza.", repos: [] },
+  { label: "🧠 Cosa ricordi?", text: "Leggi memoria/NOTE.md e dimmi in breve cosa sai di me e dei miei progetti, e cosa ti manca per aiutarmi meglio.", repos: [] },
+  { label: "➕ Nuovo agente", text: "Voglio un nuovo agente. Fammi 3 domande per capire di cosa ho bisogno, poi crealo in .claude/agents/ e aggiungilo alla tabella in CLAUDE.md.", repos: [] }
+];
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+let selected = new Set(store.get("argo.repos", []));
+let history = store.get("argo.history", []);
+
+function renderRepos() {
+  const box = $("repos");
+  box.innerHTML = "";
+  REPOS.forEach(([name, desc]) => {
+    const lab = document.createElement("label");
+    lab.className = "repo" + (selected.has(name) ? " on" : "");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = selected.has(name);
+    cb.onchange = () => { cb.checked ? selected.add(name) : selected.delete(name); saveRepos(); renderRepos(); };
+    const span = document.createElement("span");
+    span.innerHTML = `${name}<small>${desc}</small>`;
+    lab.append(cb, span);
+    box.append(lab);
+  });
+  $("repoCount").textContent = selected.size ? `${selected.size} selezionate` : "solo Argo";
+}
+function saveRepos() { store.set("argo.repos", [...selected]); }
+
+function renderChips() {
+  const box = $("chips");
+  QUICK.forEach(q => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = q.label;
+    b.onclick = () => {
+      $("req").value = q.text;
+      q.repos.forEach(r => selected.add(r));
+      saveRepos(); renderRepos(); updateSend();
+      if (q.repos.length) $("repoBox").open = true;
+      $("req").focus();
+    };
+    box.append(b);
+  });
+}
+
+function fmtDate(ts) {
+  return new Date(ts).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function renderHistory() {
+  const ul = $("hist");
+  ul.innerHTML = "";
+  if (!history.length) { ul.innerHTML = '<li class="empty">Nessuna richiesta ancora.</li>'; return; }
+  history.slice(0, 15).forEach(h => {
+    const li = document.createElement("li");
+    const d = document.createElement("div"); d.className = "txt";
+    d.textContent = h.text;
+    const m = document.createElement("div"); m.className = "meta";
+    m.textContent = fmtDate(h.ts) + (h.repos.length ? " · " + h.repos.join(", ") : "");
+    d.append(m);
+    const b = document.createElement("button"); b.textContent = "Riusa";
+    b.onclick = () => {
+      $("req").value = h.text;
+      selected = new Set(h.repos); saveRepos(); renderRepos(); updateSend();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    li.append(d, b);
+    ul.append(li);
+  });
+}
+
+function updateSend() { $("send").disabled = !$("req").value.trim(); }
+
+function send() {
+  const text = $("req").value.trim();
+  if (!text) return;
+  const repos = [HOME_REPO, ...[...selected].filter(r => r !== HOME_REPO)].map(r => `${OWNER}/${r}`);
+  const prompt = `Argo, ${text}\n\n(Richiesta inviata dall'app Argo. Alla fine dammi un riepilogo breve del risultato.)`;
+  const url = "https://claude.ai/code?repositories=" + encodeURIComponent(repos.join(",")) +
+              "&prompt=" + encodeURIComponent(prompt);
+  history.unshift({ text, repos: [...selected], ts: Date.now() });
+  history = history.slice(0, 50);
+  store.set("argo.history", history);
+  renderHistory();
+  $("req").value = ""; updateSend();
+  window.location.href = url;
+}
+
+// Dettatura vocale (gratuita, dal browser)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, baseText = "";
+if (SR) {
+  rec = new SR();
+  rec.lang = "it-IT"; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = e => {
+    let t = "";
+    for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    $("req").value = (baseText ? baseText + " " : "") + t;
+    updateSend();
+  };
+  rec.onend = () => { listening = false; $("mic").classList.remove("rec"); $("hint").textContent = ""; };
+  rec.onerror = e => {
+    $("hint").textContent = e.error === "not-allowed"
+      ? "Consenti l'uso del microfono nelle impostazioni del browser."
+      : "Non ho capito, riprova.";
+  };
+}
+$("mic").onclick = () => {
+  if (!rec) { $("hint").textContent = "Dettatura non disponibile qui: usa il microfono della tastiera."; $("req").focus(); return; }
+  if (listening) { rec.stop(); return; }
+  baseText = $("req").value.trim();
+  try { rec.start(); listening = true; $("mic").classList.add("rec"); $("hint").textContent = "Ti ascolto…"; }
+  catch { $("hint").textContent = "Microfono non disponibile, riprova."; }
+};
+
+$("req").addEventListener("input", updateSend);
+$("send").onclick = send;
+
+renderRepos(); renderChips(); renderHistory(); updateSend();
+</script>
+</body>
+</html>
