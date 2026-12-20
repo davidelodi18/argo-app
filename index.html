@@ -12,6 +12,9 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
   :root {
     --bg: #0b0f19; --card: #141a29; --card2: #1b2234; --line: #26304a;
@@ -64,6 +67,29 @@
   .empty { color: var(--muted); font-size: 14px; }
   .link { color: var(--muted); font-size: 13px; text-align: center; margin-top: 6px; }
   .link a { color: var(--accent); text-decoration: none; }
+  .login { display: flex; gap: 10px; }
+  .login input { flex: 1; min-width: 0; background: var(--card2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px; font: inherit; outline: none; }
+  .login input:focus { border-color: var(--accent); }
+  .login button { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .err { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 0; }
+  .msg { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 10px; }
+  .msg.new { border-color: var(--accent); }
+  .msg-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; cursor: pointer; }
+  .msg-title { font-weight: 700; font-size: 15px; }
+  .msg-date { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .msg-req { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .msg-body { margin-top: 10px; font-size: 15px; white-space: pre-wrap; word-break: break-word; display: none; }
+  .msg.open .msg-body { display: block; }
+  .msg-actions { display: none; gap: 8px; margin-top: 10px; }
+  .msg.open .msg-actions { display: flex; }
+  .msg-actions button { background: var(--card); color: var(--text); border: 1px solid var(--line); padding: 6px 10px; font-size: 13px; border-radius: 9px; }
+  .badge { background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+  .status { font-size: 11px; margin-top: 3px; }
+  .status.ok { color: var(--accent); }
+  .status.wait { color: var(--muted); }
+  .sub { color: var(--muted); font-size: 12px; text-align: right; margin-top: 10px; }
+  .sub button { background: none; color: var(--muted); padding: 0; font-size: 12px; text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -75,6 +101,20 @@
       <p>Il tuo assistente e i suoi agenti</p>
     </div>
   </header>
+
+  <section class="card">
+    <p class="label">Risposte di Argo <span id="newCount"></span></p>
+    <div id="loginBox" style="display:none">
+      <form class="login" id="loginForm" autocomplete="on">
+        <input type="email" name="username" value="futsalfabbrico@gmail.com" autocomplete="username" style="display:none" aria-hidden="true">
+        <input type="password" id="pw" autocomplete="current-password" placeholder="Password dell'hub" aria-label="Password">
+        <button type="submit" id="loginBtn">Entra</button>
+      </form>
+      <div class="err" id="loginErr"></div>
+    </div>
+    <div id="msgs"></div>
+    <div class="sub" id="subBox" style="display:none"><button id="logout">Esci</button></div>
+  </section>
 
   <section class="card">
     <p class="label">Cosa devo fare?</p>
@@ -196,6 +236,13 @@ function renderHistory() {
     const m = document.createElement("div"); m.className = "meta";
     m.textContent = fmtDate(h.ts) + (h.repos.length ? " · " + h.repos.join(", ") : "");
     d.append(m);
+    if (h.id && signedIn) {
+      const s = document.createElement("div");
+      const done = replies.some(r => r.id === h.id);
+      s.className = "status " + (done ? "ok" : "wait");
+      s.textContent = done ? "✓ Risposta arrivata" : "In attesa di risposta…";
+      d.append(s);
+    }
     const b = document.createElement("button"); b.textContent = "Riusa";
     b.onclick = () => {
       $("req").value = h.text;
@@ -209,14 +256,21 @@ function renderHistory() {
 
 function updateSend() { $("send").disabled = !$("req").value.trim(); }
 
+function newId() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  const rnd = Math.random().toString(36).slice(2, 6);
+  return `r${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-${rnd}`;
+}
+
 function send() {
   const text = $("req").value.trim();
   if (!text) return;
+  const id = newId();
   const repos = [HOME_REPO, ...[...selected].filter(r => r !== HOME_REPO)].map(r => `${OWNER}/${r}`);
-  const prompt = `Argo, ${text}\n\n(Richiesta inviata dall'app Argo. Alla fine dammi un riepilogo breve del risultato.)`;
+  const prompt = `Argo, ${text}\n\nID richiesta: ${id}\n(Richiesta inviata dall'app Argo: alla fine manda la risposta all'app come indicato in CLAUDE.md.)`;
   const url = "https://claude.ai/code?repositories=" + encodeURIComponent(repos.join(",")) +
               "&prompt=" + encodeURIComponent(prompt);
-  history.unshift({ text, repos: [...selected], ts: Date.now() });
+  history.unshift({ id, text, repos: [...selected], ts: Date.now() });
   history = history.slice(0, 50);
   store.set("argo.history", history);
   renderHistory();
@@ -253,6 +307,110 @@ $("mic").onclick = () => {
 
 $("req").addEventListener("input", updateSend);
 $("send").onclick = send;
+
+// ───────── Risposte di Argo (Firebase, progetto hubdavide) ─────────
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAzucVCOGBzPKErG2Szm9bL_mFnA8ihXqs",
+  authDomain: "hubdavide-40287.firebaseapp.com",
+  databaseURL: "https://hubdavide-40287-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "hubdavide-40287",
+  storageBucket: "hubdavide-40287.firebasestorage.app",
+  messagingSenderId: "450862351417",
+  appId: "1:450862351417:web:0540962bbfd9c2869d79e8"
+};
+const AUTH_EMAIL = "futsalfabbrico@gmail.com";
+
+let replies = [], signedIn = false, openId = null;
+let seen = new Set(store.get("argo.seen", []));
+let db = null, ref = null;
+
+function esc(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function richText(s) {
+  return esc(s)
+    .replace(/^#{1,6}\s*(.+)$/gm, "<strong>$1</strong>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function renderReplies() {
+  const box = $("msgs");
+  box.innerHTML = "";
+  if (!signedIn) { $("newCount").innerHTML = ""; return; }
+  if (!replies.length) {
+    box.innerHTML = '<div class="empty">Nessuna risposta ancora. Quando Argo finisce un compito, la trovi qui.</div>';
+  }
+  const unread = replies.filter(r => !seen.has(r.id)).length;
+  $("newCount").innerHTML = unread ? `<span class="badge">${unread} nuov${unread === 1 ? "a" : "e"}</span>` : "";
+  replies.forEach(r => {
+    const req = history.find(h => h.id === r.id);
+    const el = document.createElement("div");
+    el.className = "msg" + (seen.has(r.id) ? "" : " new") + (openId === r.id ? " open" : "");
+    el.innerHTML = `
+      <div class="msg-head"><span class="msg-title">${esc(r.titolo || "Risposta di Argo")}</span>
+      <span class="msg-date">${fmtDate(r.data || Date.now())}</span></div>
+      ${req ? `<div class="msg-req">↳ ${esc(req.text.slice(0, 90))}${req.text.length > 90 ? "…" : ""}</div>` : ""}
+      <div class="msg-body">${richText(r.testo || "")}</div>
+      <div class="msg-actions"><button data-a="copy">Copia</button><button data-a="del">Elimina</button></div>`;
+    el.querySelector(".msg-head").onclick = () => {
+      openId = openId === r.id ? null : r.id;
+      if (!seen.has(r.id)) { seen.add(r.id); store.set("argo.seen", [...seen]); }
+      renderReplies();
+    };
+    el.querySelector('[data-a="copy"]').onclick = () => {
+      navigator.clipboard && navigator.clipboard.writeText(r.testo || "");
+    };
+    el.querySelector('[data-a="del"]').onclick = () => {
+      if (confirm("Eliminare questa risposta?")) db.ref("argo/risposte/" + r.id).remove();
+    };
+    box.append(el);
+  });
+}
+
+function showLogin(show) {
+  $("loginBox").style.display = show ? "block" : "none";
+  $("subBox").style.display = show ? "none" : "block";
+}
+
+try {
+  firebase.initializeApp(FIREBASE_CONFIG);
+  db = firebase.database();
+  firebase.auth().onAuthStateChanged(user => {
+    signedIn = !!user;
+    showLogin(!user);
+    if (ref) { ref.off(); ref = null; }
+    if (user) {
+      ref = db.ref("argo/risposte").orderByChild("data").limitToLast(30);
+      ref.on("value", snap => {
+        const list = [];
+        snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
+        replies = list.reverse();
+        renderReplies(); renderHistory();
+      }, err => {
+        $("msgs").innerHTML = '<div class="err">Non riesco a leggere le risposte: controlla le regole del database.</div>';
+      });
+    } else {
+      replies = []; renderReplies(); renderHistory();
+    }
+  });
+} catch (e) {
+  $("msgs").innerHTML = '<div class="err">Firebase non disponibile: controlla la connessione.</div>';
+}
+
+$("loginForm").onsubmit = async e => {
+  e.preventDefault();
+  const pw = $("pw").value;
+  if (!pw) return;
+  $("loginBtn").disabled = true; $("loginErr").textContent = "";
+  try {
+    await firebase.auth().signInWithEmailAndPassword(AUTH_EMAIL, pw);
+    $("pw").value = "";
+  } catch (ex) {
+    $("loginErr").textContent = ex && ex.code === "auth/network-request-failed"
+      ? "Sei offline, riprova." : "Password non valida.";
+  }
+  $("loginBtn").disabled = false;
+};
+$("logout").onclick = () => firebase.auth().signOut();
 
 renderRepos(); renderChips(); renderHistory(); updateSend();
 </script>
