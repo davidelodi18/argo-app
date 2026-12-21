@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.10';</script>
+<script>window.APP_BUILD='2026-12-21.11';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -151,6 +151,30 @@
   .btnform { display: grid; gap: 8px; margin-top: 12px; }
   .btnform input { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 11px; font: inherit; outline: none; }
   .btnform textarea { min-height: 70px; }
+  .bub.argo.hasrep { max-width: 100%; width: 100%; }
+  .rep { display: grid; gap: 12px; margin-top: 10px; white-space: normal; }
+  .rb { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .rt { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .kpi { background: var(--card2); border-radius: 10px; padding: 8px 10px; }
+  .kl { font-size: 11px; color: var(--muted); } .kv { font-size: 19px; font-weight: 700; margin-top: 2px; }
+  .kd { font-size: 12px; color: var(--muted); } .kd.ok { color: #15803d; } .kd.ko { color: #b91c1c; }
+  .bar { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; margin: 5px 0; }
+  .bl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bt { background: var(--card2); border-radius: 6px; height: 12px; overflow: hidden; }
+  .bt i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+  .bv { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .spark { width: 100%; height: 90px; } .spark .ln { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+  .spark .area { fill: var(--accent); opacity: .08; } .spark circle { fill: var(--accent); }
+  .sx { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+  .tw { overflow-x: auto; } .tw table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  .tw th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); padding: 4px 6px; white-space: nowrap; }
+  .tw td { border-bottom: 1px solid var(--line); padding: 5px 6px; font-variant-numeric: tabular-nums; }
+  .rl { margin: 0; padding-left: 18px; font-size: 14px; } .rl li { margin: 3px 0; }
+  .vrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 8px; }
+  .vrow select, .vrow input[type=range] { width: 100%; }
+  .vrow select { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px; font: inherit; }
+  .vbtn { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 13px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -198,6 +222,15 @@
     <details id="repoBox">
       <summary><span class="label">App su cui lavorare</span><span class="count" id="repoCount"></span></summary>
       <div class="repos" id="repos"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details id="voiceBox">
+      <summary><span class="label">Voce di Argo</span><span class="count" id="vNome"></span></summary>
+      <div class="vrow"><select id="vSel" aria-label="Voce"></select><button class="vbtn" id="vProva">▶ Prova</button></div>
+      <div class="vrow"><input type="range" id="vVel" min="0.7" max="1.4" step="0.05" aria-label="Velocità"><span class="count" id="vVelL"></span></div>
+      <p class="hint" style="margin:8px 0 0">Su iPhone puoi scaricare voci migliori (★): Impostazioni › Accessibilità › Contenuto letto ad alta voce › Voci › Italiano.</p>
     </details>
   </section>
 
@@ -516,10 +549,21 @@ function richText(s) {
 let speakingId = null, knownReplies = null;
 let autoVoice = lsGetRaw("argo.autoVoice") === "1";
 function lsGetRaw(k) { try { return localStorage.getItem(k); } catch { return null; } }
-function voceIt() {
+function vociIt() {
   const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
-  const it = vs.filter(v => /^it/i.test(v.lang));
-  return it.find(v => /Alice|Federica|Emma|Paola|Elsa|Google/i.test(v.name)) || it[0] || null;
+  return vs.filter(v => /^it/i.test(v.lang));
+}
+function voceIt() {
+  const it = vociIt(), scelta = lsGetRaw("argo.voce");
+  return it.find(v => v.name === scelta) || it.find(v => /Alice|Federica|Emma|Paola|Elsa|Google/i.test(v.name)) || it[0] || null;
+}
+function velocita() { const r = parseFloat(lsGetRaw("argo.vel")); return r >= 0.6 && r <= 1.6 ? r : 1.03; }
+function riempiVoci() {
+  const sel = $("vSel"); if (!sel) return;
+  const it = vociIt(), att = voceIt();
+  sel.innerHTML = it.length ? it.map(v => `<option value="${esc(v.name)}"${att && v.name === att.name ? " selected" : ""}>${esc(v.name.replace(/\s*\(.*\)/, ""))}${/premium|enhanced|migliorat/i.test(v.name + v.voiceURI) ? " ★" : ""}</option>`).join("")
+    : '<option>Nessuna voce italiana trovata</option>';
+  $("vVel").value = velocita(); $("vVelL").textContent = velocita().toFixed(2).replace(".", ",") + "×";
 }
 function pulisci(t) {
   return (t || "").replace(/```[\s\S]*?```/g, " ").replace(/`([^`]+)`/g, "$1").replace(/\*\*|__|#+\s?/g, "")
@@ -536,13 +580,13 @@ function speak(r) {
   speakingId = r.id;
   pezzi.forEach((pz, i) => {
     const u = new SpeechSynthesisUtterance(pz.trim());
-    u.lang = "it-IT"; if (v) u.voice = v; u.rate = 1.03;
+    u.lang = "it-IT"; if (v) u.voice = v; u.rate = velocita();
     if (i === pezzi.length - 1) u.onend = () => { if (speakingId === r.id) { speakingId = null; renderChat(); } };
     speechSynthesis.speak(u);
   });
   renderChat();
 }
-if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => riempiVoci();
 function setAutoVoice(on) {
   autoVoice = on; try { localStorage.setItem("argo.autoVoice", on ? "1" : "0"); } catch {}
   $("autoVoice").setAttribute("aria-pressed", String(on));
@@ -555,6 +599,50 @@ function nuoveRisposte(list) {
   const nuove = list.filter(r => !knownReplies.has(r.id));
   list.forEach(r => knownReplies.add(r.id));
   if (nuove.length && autoVoice && unlocked && document.visibilityState === "visible") speak(nuove[nuove.length - 1]);
+}
+
+// ───────── Report visivi: riquadri, barre, andamento, tabelle (disegnati qui, nessuna libreria) ─────────
+function estraiReport(t) {
+  const m = t.match(/```report\s*([\s\S]*?)```/);
+  if (!m) return { corpo: t, report: null };
+  try { return { corpo: t.replace(m[0], "").trim(), report: JSON.parse(m[1]) }; }
+  catch { return { corpo: t.replace(m[0], "").trim(), report: null }; }
+}
+function numIt(n) { return typeof n === "number" ? n.toLocaleString("it-IT", { maximumFractionDigits: 2 }) : esc(String(n ?? "")); }
+function disegnaReport(rep) {
+  const box = document.createElement("div"); box.className = "rep";
+  (rep.blocchi || []).slice(0, 20).forEach(b => {
+    const d = document.createElement("div"); d.className = "rb";
+    const tit = b.titolo ? `<div class="rt">${esc(b.titolo)}</div>` : "";
+    if (b.tipo === "kpi") {
+      d.innerHTML = tit + `<div class="kpis">${(b.items || []).slice(0, 8).map(k => {
+        const dl = String(k.delta ?? ""); const su = /^\s*\+/.test(dl), giu = /^\s*[-−]/.test(dl);
+        const bene = k.inverti ? giu : su, male = k.inverti ? su : giu;
+        return `<div class="kpi"><div class="kl">${esc(String(k.label ?? ""))}</div><div class="kv">${esc(String(k.valore ?? ""))}</div>${dl ? `<div class="kd ${bene ? "ok" : male ? "ko" : ""}">${esc(dl)}</div>` : ""}</div>`;
+      }).join("")}</div>`;
+    } else if (b.tipo === "barre") {
+      const dati = (b.dati || []).slice(0, 15); const max = Math.max(1, ...dati.map(x => Math.abs(+x.valore || 0)));
+      d.innerHTML = tit + dati.map(x => `<div class="bar"><div class="bl">${esc(String(x.label ?? ""))}</div><div class="bt"><i style="width:${Math.max(2, Math.abs(+x.valore || 0) / max * 100)}%"></i></div><div class="bv">${numIt(+x.valore)}${b.unita ? " " + esc(b.unita) : ""}</div></div>`).join("");
+    } else if (b.tipo === "linea") {
+      const dati = (b.dati || []).slice(0, 60); const vs = dati.map(x => +x.valore || 0);
+      if (vs.length > 1) {
+        const mn = Math.min(...vs), mx = Math.max(...vs), W = 300, H = 90, sp = mx - mn || 1;
+        const pts = vs.map((v, i) => [i / (vs.length - 1) * W, H - 8 - (v - mn) / sp * (H - 16)]);
+        const path = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+        d.innerHTML = tit + `<svg viewBox="0 0 ${W} ${H}" class="spark" role="img" aria-label="${esc(b.titolo || "andamento")}"><path d="${path} L ${W} ${H} L 0 ${H} Z" class="area"/><path d="${path}" class="ln"/>${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.5"/>`).join("")}</svg>
+          <div class="sx"><span>${esc(String(dati[0].label ?? ""))}: ${numIt(vs[0])}</span><span>${esc(String(dati[dati.length - 1].label ?? ""))}: ${numIt(vs[vs.length - 1])}${b.unita ? " " + esc(b.unita) : ""}</span></div>`;
+      } else d.innerHTML = tit;
+    } else if (b.tipo === "tabella") {
+      const col = (b.colonne || []).slice(0, 6);
+      d.innerHTML = tit + `<div class="tw"><table><thead><tr>${col.map(c => `<th>${esc(String(c))}</th>`).join("")}</tr></thead><tbody>${(b.righe || []).slice(0, 40).map(rw => `<tr>${(rw || []).slice(0, 6).map(c => `<td>${esc(String(c ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    } else if (b.tipo === "lista") {
+      d.innerHTML = tit + `<ul class="rl">${(b.items || []).slice(0, 30).map(x => `<li>${esc(String(x))}</li>`).join("")}</ul>`;
+    } else if (b.tipo === "testo") {
+      d.innerHTML = tit + `<div>${richText(String(b.testo || ""))}</div>`;
+    } else return;
+    box.append(d);
+  });
+  return box;
 }
 
 function renderChat() {
@@ -574,7 +662,9 @@ function renderChat() {
   const argoBubble = r => {
     const el = document.createElement("div");
     el.className = "bub argo" + (seen.has(r.id) ? "" : " new");
-    el.innerHTML = (r.titolo ? `<b class="t">${esc(r.titolo)}</b>` : "") + richText(r.testo || "");
+    const { corpo, report } = estraiReport(r.testo || "");
+    el.innerHTML = (r.titolo ? `<b class="t">${esc(r.titolo)}</b>` : "") + richText(corpo);
+    if (report) { el.classList.add("hasrep"); el.append(disegnaReport(report)); }
     box.append(el);
     const m = document.createElement("div"); m.className = "meta2";
     m.innerHTML = `Argo · ${fmtDate(r.data || Date.now())}<button data-a="say">${speakingId === r.id ? "■ Stop" : "🔊 Ascolta"}</button><button data-a="copy">Copia</button><button data-a="del">Elimina</button>`;
@@ -757,6 +847,11 @@ async function bioUnlock(auto) {
 $("gBio").onclick = () => bioUnlock(false);
 
 $("btnLock").onclick = () => relock();
+$("voiceBox").addEventListener("toggle", () => { if ($("voiceBox").open) riempiVoci(); });
+$("vSel").onchange = e => { try { localStorage.setItem("argo.voce", e.target.value); } catch {} ; $("vNome").textContent = e.target.value.replace(/\s*\(.*\)/, ""); };
+$("vVel").oninput = e => { try { localStorage.setItem("argo.vel", e.target.value); } catch {} ; $("vVelL").textContent = (+e.target.value).toFixed(2).replace(".", ",") + "×"; };
+$("vProva").onclick = () => speak({ id: "prova-voce-" + Date.now(), titolo: "", testo: "Ciao Davide, sono Argo. Questa è la mia voce." });
+setTimeout(() => { const v = voceIt(); if (v) $("vNome").textContent = v.name.replace(/\s*\(.*\)/, ""); }, 800);
 $("btnCancel").onclick = () => { $("btnForm").hidden = true; };
 $("btnSave").onclick = () => {
   const label = $("btnLabel").value.trim(), text = $("btnText").value.trim();
