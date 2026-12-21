@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.8';</script>
+<script>window.APP_BUILD='2026-12-21.9';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -144,6 +144,13 @@
   .chathead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
   .voicetog { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; font-size: 12px; }
   .voicetog[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .cgroup { margin-bottom: 12px; } .cgroup:last-child { margin-bottom: 0; }
+  .cglabel { font-size: 12px; color: var(--muted); margin: 0 0 6px 2px; }
+  .chip.add { border-style: dashed; color: var(--accent); }
+  .chipx { background: none; color: var(--muted); padding: 0 6px; margin-left: -6px; font-size: 13px; min-height: 36px; }
+  .btnform { display: grid; gap: 8px; margin-top: 12px; }
+  .btnform input { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 11px; font: inherit; outline: none; }
+  .btnform textarea { min-height: 70px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -179,7 +186,12 @@
 
   <section class="card">
     <p class="label">Richieste rapide</p>
-    <div class="chips" id="chips"></div>
+    <div id="chips"></div>
+    <div id="btnForm" hidden class="btnform">
+      <input id="btnLabel" maxlength="30" placeholder="Nome del pulsante (es. 🏋️ Allenamento)" aria-label="Nome del pulsante">
+      <textarea id="btnText" rows="3" placeholder="Cosa deve fare Argo quando lo premi" aria-label="Richiesta del pulsante"></textarea>
+      <div class="row"><button class="btn-main" id="btnSave">Salva pulsante</button><button class="btn-icon" id="btnCancel" aria-label="Annulla">✕</button></div>
+    </div>
   </section>
 
   <section class="card">
@@ -282,13 +294,39 @@ const REPOS = [
 ];
 
 const QUICK = [
-  { label: "📈 Briefing mercati", text: "Fammi il briefing dei mercati di oggi: indici principali, cosa si è mosso e perché, cosa guardare domani.", repos: [] },
-  { label: "💶 Spese del mese", text: "Fammi il riepilogo delle spese di questo mese dalla mia contabilità personale: totali per categoria e differenze rispetto al mese scorso.", repos: ["contpersonal"] },
-  { label: "🛠️ Stato delle app", text: "Controlla le mie app (repo selezionate): dimmi se ci sono errori evidenti, cose da sistemare e 3 miglioramenti utili. Non modificare niente finché non ti dico ok.", repos: [] },
-  { label: "🎪 Prossimi eventi", text: "Fammi il punto su Pro Loco, Festival Fabbrico e Torneo del Prete: prossime scadenze e cose da fare, in ordine di urgenza.", repos: [] },
-  { label: "🧠 Cosa ricordi?", text: "Leggi memoria/NOTE.md e dimmi in breve cosa sai di me e dei miei progetti, e cosa ti manca per aiutarmi meglio.", repos: [] },
-  { label: "➕ Nuovo agente", text: "Voglio un nuovo agente. Fammi 3 domande per capire di cosa ho bisogno, poi crealo in .claude/agents/ e aggiungilo alla tabella in CLAUDE.md.", repos: [] }
+  { g: "☀️ Giornata", items: [
+    { label: "☀️ Recap giornata", text: "Fammi il recap di oggi: impegni e promemoria dal calendario Giornata, scadenze di famiglia in arrivo nei prossimi 7 giorni, e il meteo di oggi a Fabbrico (Open-Meteo, gratuito). Breve, in ordine di orario." },
+    { label: "🗓️ La mia settimana", text: "Fammi il quadro dei prossimi 7 giorni: impegni dal calendario Giornata giorno per giorno, scadenze e bollette di famiglia, eventi di Pro Loco e Torneo del Prete. Segnalami i giorni più pieni." },
+    { label: "✅ Cose da fare", text: "Raccogli le cose da fare aperte: impegni non fatti del calendario, liste e promemoria, note recenti del Quaderno con azioni. Dammi una lista unica in ordine di urgenza." }
+  ]},
+  { g: "💶 Soldi", items: [
+    { label: "💶 Spese del mese", text: "Fammi il riepilogo delle spese di questo mese dalla mia contabilità personale: totali per categoria e differenze rispetto al mese scorso." },
+    { label: "📊 Confronto 3 mesi", text: "Dalla contabilità personale confronta entrate e uscite degli ultimi 3 mesi per categoria: cosa sale, cosa scende, e dove posso risparmiare." },
+    { label: "🏠 Scadenze famiglia", text: "Da Finanze Famiglia: bollette e scadenze non pagate nei prossimi 30 giorni, con importo totale e quelle già scadute." },
+    { label: "🏦 Patrimonio", text: "Fammi il quadro del mio patrimonio dalla contabilità personale: saldi di conti e liquidità, investimenti e totale, con la variazione rispetto a inizio anno." }
+  ]},
+  { g: "📈 Mercati", items: [
+    { label: "📈 Briefing mercati", text: "Fammi il briefing dei mercati di oggi: indici principali, cosa si è mosso e perché, cosa guardare domani." },
+    { label: "💼 Il mio portafoglio", text: "Leggi le mie posizioni di investimento (contabilità personale, ramo investimenti) e dimmi come stanno andando con i prezzi di oggi: guadagni/perdite e notizie rilevanti sui titoli." }
+  ]},
+  { g: "✈️ Viaggi", items: [
+    { label: "✈️ Prezzi voli", text: "Dall'app Voli: per ogni viaggio attivo il prezzo migliore registrato, quando è stato rilevato e se sta salendo o scendendo. Dimmi se conviene prenotare." }
+  ]},
+  { g: "🎪 Associazioni", items: [
+    { label: "🎪 Prossimi eventi", text: "Fammi il punto su Pro Loco, Festival Fabbrico e Torneo del Prete: prossime scadenze e cose da fare, in ordine di urgenza." },
+    { label: "⚽ Conti Futsal", text: "Dalla contabilità Futsal/Torneo del Prete: situazione della stagione in corso, entrate e uscite principali e saldo di cassa." },
+    { label: "🏛️ Conti Pro Loco", text: "Dalla contabilità della Pro Loco: situazione dell'anno, entrate e uscite principali, saldo e cose da sistemare." }
+  ]},
+  { g: "📝 Appunti", items: [
+    { label: "📝 Ultime note", text: "Dal Quaderno: riassumi le note e le riunioni degli ultimi 7 giorni, con decisioni prese e cose da fare." }
+  ]},
+  { g: "🛠️ App e Argo", items: [
+    { label: "🛠️ Stato delle app", text: "Controlla le mie app: dimmi se ci sono errori evidenti, cose da sistemare e 3 miglioramenti utili. Non modificare niente finché non ti dico ok." },
+    { label: "🧠 Cosa ricordi?", text: "Leggi memoria/NOTE.md e dimmi in breve cosa sai di me e dei miei progetti, e cosa ti manca per aiutarmi meglio." },
+    { label: "➕ Nuovo agente", text: "Voglio un nuovo agente. Fammi 3 domande per capire di cosa ho bisogno, poi crealo in .claude/agents/ e aggiungilo alla tabella in CLAUDE.md." }
+  ]}
 ];
+let myButtons = [];
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -316,20 +354,43 @@ function renderRepos() {
 }
 function saveRepos() { store.set("argo.repos", [...selected]); }
 
+function useChip(text) {
+  $("req").value = text; updateSend();
+  $("req").focus(); $("req").scrollIntoView({ behavior: "smooth", block: "center" });
+}
 function renderChips() {
   const box = $("chips");
-  QUICK.forEach(q => {
-    const b = document.createElement("button");
-    b.className = "chip"; b.textContent = q.label;
-    b.onclick = () => {
-      $("req").value = q.text;
-      q.repos.forEach(r => selected.add(r));
-      saveRepos(); renderRepos(); updateSend();
-      if (q.repos.length) $("repoBox").open = true;
-      $("req").focus();
-    };
-    box.append(b);
-  });
+  box.innerHTML = "";
+  const gruppo = (titolo, items, custom) => {
+    const g = document.createElement("div"); g.className = "cgroup";
+    const h = document.createElement("div"); h.className = "cglabel"; h.textContent = titolo; g.append(h);
+    const row = document.createElement("div"); row.className = "chips";
+    items.forEach((q, i) => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = q.label;
+      b.onclick = () => useChip(q.text);
+      row.append(b);
+      if (custom) {
+        const x = document.createElement("button");
+        x.className = "chipx"; x.textContent = "✕"; x.setAttribute("aria-label", "Elimina pulsante " + q.label);
+        x.onclick = () => { if (confirm("Eliminare il pulsante \"" + q.label + "\"?")) saveButtons(myButtons.filter((_, j) => j !== i)); };
+        row.append(x);
+      }
+    });
+    if (custom) {
+      const add = document.createElement("button");
+      add.className = "chip add"; add.textContent = "＋ Nuovo pulsante";
+      add.onclick = () => { $("btnForm").hidden = !$("btnForm").hidden; if (!$("btnForm").hidden) $("btnLabel").focus(); };
+      row.append(add);
+    }
+    g.append(row); box.append(g);
+  };
+  gruppo("⭐ I tuoi pulsanti", myButtons, true);
+  QUICK.forEach(gr => gruppo(gr.g, gr.items, false));
+}
+function saveButtons(list) {
+  myButtons = list; renderChips();
+  if (db && signedIn) db.ref("argo/config/pulsanti").set(list.length ? list : null);
 }
 
 function fmtDate(ts) {
@@ -691,6 +752,13 @@ async function bioUnlock(auto) {
 $("gBio").onclick = () => bioUnlock(false);
 
 $("btnLock").onclick = () => relock();
+$("btnCancel").onclick = () => { $("btnForm").hidden = true; };
+$("btnSave").onclick = () => {
+  const label = $("btnLabel").value.trim(), text = $("btnText").value.trim();
+  if (!label || !text) { toast("Scrivi il nome e cosa deve fare"); return; }
+  saveButtons([...myButtons, { label, text }]);
+  $("btnLabel").value = ""; $("btnText").value = ""; $("btnForm").hidden = true; toast("Pulsante aggiunto ⭐");
+};
 $("cfgSave").onclick = async () => {
   const t = $("cfgTok").value.trim();
   if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t)) { toast("Questo non sembra un token GitHub"); return; }
@@ -737,6 +805,7 @@ try {
       $("thread").innerHTML = '<div class="err">Non riesco a leggere la chat: controlla la connessione.</div>';
     });
     if (cfgRef) cfgRef.off();
+    db.ref("argo/config/pulsanti").on("value", snap => { myButtons = snap.val() || []; renderChips(); });
     cfgRef = db.ref("argo/config/github");
     cfgRef.on("value", snap => {
       ghToken = snap.val() || null;
