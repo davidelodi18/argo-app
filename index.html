@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.12';</script>
+<script>window.APP_BUILD='2026-12-21.13';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -152,6 +152,7 @@
   .btnform input { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 11px; font: inherit; outline: none; }
   .btnform textarea { min-height: 70px; }
   .bub.argo.hasrep { max-width: 100%; width: 100%; }
+  .repbadge { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--card); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 8px; margin-bottom: 6px; }
   .rep { display: grid; gap: 12px; margin-top: 10px; white-space: normal; }
   .rb { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .rt { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
@@ -203,6 +204,7 @@
     <textarea id="req" rows="2" placeholder="Scrivi ad Argo…"></textarea>
     <div class="row">
       <button class="btn-icon" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
+      <button class="voicetog" id="repTog" aria-pressed="false" title="Chiedi ad Argo una risposta con grafici e tabelle">📊 Report: auto</button>
       <button class="btn-main" id="send" disabled>Invia</button>
     </div>
     <div class="hint" id="hint"></div>
@@ -222,6 +224,15 @@
     <details id="repoBox">
       <summary><span class="label">App su cui lavorare</span><span class="count" id="repoCount"></span></summary>
       <div class="repos" id="repos"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details id="notifBox">
+      <summary><span class="label">Notifiche</span><span class="count" id="nStato"></span></summary>
+      <p class="hint" style="margin:8px 0">Ti arriva una notifica quando Argo ha finito una risposta (📊 se contiene un report).</p>
+      <div class="vrow" style="grid-template-columns:1fr 1fr"><button class="vbtn" id="nAttiva">🔔 Attiva su questo dispositivo</button><button class="vbtn" id="nProva">Manda una prova</button></div>
+      <p class="hint" id="nIos" hidden style="margin:8px 0 0">Su iPhone le notifiche funzionano solo dall'app sulla schermata Home: Safari › Condividi › Aggiungi alla schermata Home, poi apri Argo da lì.</p>
     </details>
   </section>
 
@@ -473,12 +484,14 @@ async function send() {
   try { await node.set({ testo: text, data: Date.now(), repos, modo: ghToken ? "auto" : "code" }); }
   catch { toast("Non riesco a salvare il messaggio: controlla la connessione"); $("req").value = text; updateSend(); return; }
   if (!ghToken) { window.location.href = codeUrl(id, text, repos); return; }
-  const payload = `ID richiesta: ${id}\nRepo indicate da Davide: ${repos.length ? repos.join(", ") : "nessuna in particolare"}\n\nConversazione recente:\n${prima}\n\nNuovo messaggio di Davide:\n${text}`;
+  const repNota = repMode === "si" ? "\n\nDavide vuole la risposta CON un report visivo (rispondi.py --report)."
+    : repMode === "no" ? "\n\nDavide vuole solo testo, senza report." : "";
+  const payload = `ID richiesta: ${id}\nRepo indicate da Davide: ${repos.length ? repos.join(", ") : "nessuna in particolare"}\n\nConversazione recente:\n${prima}\n\nNuovo messaggio di Davide:\n${text}${repNota}`;
   try {
     const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}/dispatches`, {
       method: "POST",
       headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
-      body: JSON.stringify({ ref: "main", inputs: { id, messaggio: payload.slice(0, 60000) } })
+      body: JSON.stringify({ ref: "main", inputs: { id, messaggio: payload.slice(0, 60000), push: lsGetRaw("argo.push") || "" } })
     });
     if (r.status === 204 || r.ok) node.update({ sessione: RUNS_URL });
     else {
@@ -663,7 +676,7 @@ function renderChat() {
     const el = document.createElement("div");
     el.className = "bub argo" + (seen.has(r.id) ? "" : " new");
     const { corpo, report } = estraiReport(r.testo || "");
-    el.innerHTML = (r.titolo ? `<b class="t">${esc(r.titolo)}</b>` : "") + richText(corpo);
+    el.innerHTML = (report ? '<span class="repbadge">📊 Report</span>' : "") + (r.titolo ? `<b class="t">${esc(r.titolo)}</b>` : "") + richText(corpo);
     if (report) { el.classList.add("hasrep"); el.append(disegnaReport(report)); }
     box.append(el);
     const m = document.createElement("div"); m.className = "meta2";
@@ -847,6 +860,57 @@ async function bioUnlock(auto) {
 $("gBio").onclick = () => bioUnlock(false);
 
 $("btnLock").onclick = () => relock();
+
+// ───────── Report: auto (decide Argo) → sì (sempre) → no (solo testo) ─────────
+let repMode = lsGetRaw("argo.rep") || "auto";
+function setRep(m) {
+  repMode = m; try { localStorage.setItem("argo.rep", m); } catch {}
+  $("repTog").textContent = m === "si" ? "📊 Report: sì" : m === "no" ? "📊 Report: no" : "📊 Report: auto";
+  $("repTog").setAttribute("aria-pressed", String(m === "si"));
+}
+$("repTog").onclick = () => { setRep(repMode === "auto" ? "si" : repMode === "si" ? "no" : "auto");
+  toast(repMode === "si" ? "Argo risponderà con un report" : repMode === "no" ? "Argo risponderà solo con testo" : "Argo decide da solo quando serve un report"); };
+setRep(repMode);
+
+// ───────── Notifiche push (Web Push, gratis) ─────────
+const VAPID_PUB = "BG0yqNr4HJYc2X-x1RxEFig94D7kToAF7DbhCgvG4WXz-IMcWA1gRQsXHPpwQEiKHh5xDqU0EwXK98hSnrdcCzI";
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function b64u(s) { const p = "=".repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+function statoNotifiche() {
+  const supp = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  $("nIos").hidden = !(isIOS && !standalone);
+  if (!supp) { $("nStato").textContent = isIOS && !standalone ? "apri dalla Home" : "non supportate"; $("nAttiva").disabled = true; $("nProva").disabled = true; return; }
+  const on = Notification.permission === "granted" && !!lsGetRaw("argo.push");
+  $("nStato").textContent = Notification.permission === "denied" ? "bloccate" : on ? "attive ✓" : "spente";
+  $("nAttiva").textContent = on ? "🔔 Attive (rinnova)" : "🔔 Attiva su questo dispositivo";
+  $("nProva").disabled = !on;
+}
+async function attivaNotifiche() {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast(perm === "denied" ? "Notifiche bloccate: riattivale nelle impostazioni del browser" : "Permesso non concesso"); statoNotifiche(); return; }
+    const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) });
+    try { localStorage.setItem("argo.push", JSON.stringify(sub)); } catch {}
+    statoNotifiche();
+    await provaNotifica(true);
+  } catch (e) { toast("Non riesco ad attivare le notifiche: " + (e.message || e)); }
+}
+async function provaNotifica(dopoAttivazione) {
+  if (!ghToken) { toast("Prima collega Argo (token GitHub)"); return; }
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}/dispatches`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
+    body: JSON.stringify({ ref: "main", inputs: { id: "prova-" + Date.now().toString(36), messaggio: "prova notifiche", push: lsGetRaw("argo.push") || "", tipo: "prova" } })
+  }).catch(() => null);
+  toast(r && (r.status === 204 || r.ok) ? (dopoAttivazione ? "Attivate! Tra circa un minuto arriva una notifica di prova" : "Prova inviata: arriva tra circa un minuto") : "GitHub non ha avviato la prova");
+}
+$("nAttiva").onclick = attivaNotifiche;
+$("nProva").onclick = () => provaNotifica(false);
+$("notifBox").addEventListener("toggle", () => { if ($("notifBox").open) statoNotifiche(); });
+statoNotifiche();
 $("voiceBox").addEventListener("toggle", () => { if ($("voiceBox").open) riempiVoci(); });
 $("vSel").onchange = e => { try { localStorage.setItem("argo.voce", e.target.value); } catch {} ; $("vNome").textContent = e.target.value.replace(/\s*\(.*\)/, ""); };
 $("vVel").oninput = e => { try { localStorage.setItem("argo.vel", e.target.value); } catch {} ; $("vVelL").textContent = (+e.target.value).toFixed(2).replace(".", ",") + "×"; };
