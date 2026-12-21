@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Argo</title>
-<meta name="theme-color" content="#0b0f19">
+<meta name="theme-color" content="#fbf7f2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Argo">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
@@ -17,9 +17,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
   :root {
-    --bg: #0b0f19; --card: #141a29; --card2: #1b2234; --line: #26304a;
-    --text: #e8ecf4; --muted: #8b96ad; --accent: #38bdf8; --accent-ink: #04233a;
-    --danger: #f87171;
+    --bg: #fbf7f2; --card: #ffffff; --card2: #f6f1ea; --line: #e7ddd1;
+    --text: #1f2430; --muted: #5b6475; --accent: #0369a1; --accent-ink: #ffffff;
+    --danger: #dc2626;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -30,11 +30,11 @@
   header img { width: 44px; height: 44px; border-radius: 12px; }
   header h1 { font-size: 24px; margin: 0; letter-spacing: .5px; }
   header p { margin: 0; color: var(--muted); font-size: 13px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(31,36,48,.04); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
   .label { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 10px; }
   textarea { width: 100%; min-height: 120px; resize: vertical; background: var(--card2); color: var(--text);
     border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; outline: none; }
-  textarea:focus { border-color: var(--accent); }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(3,105,161,.12); }
   .row { display: flex; gap: 10px; margin-top: 10px; }
   button { font: inherit; border: 0; border-radius: 12px; padding: 12px 14px; cursor: pointer; }
   .btn-main { flex: 1; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
