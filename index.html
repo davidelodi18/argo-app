@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.4';</script>
+<script>window.APP_BUILD='2026-12-21.5';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -33,7 +33,7 @@
   header p { margin: 0; color: var(--muted); font-size: 13px; }
   .card { background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(31,36,48,.04); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
   .label { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 10px; }
-  textarea { width: 100%; min-height: 120px; resize: vertical; background: var(--card2); color: var(--text);
+  textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--card2); color: var(--text);
     border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; outline: none; }
   textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(3,105,161,.12); }
   .row { display: flex; gap: 10px; margin-top: 10px; }
@@ -124,6 +124,22 @@
   .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 76px); z-index: 60;
     background: var(--text); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90vw; text-align: center; }
   .ver { color: var(--muted); font-size: 11px; text-align: center; margin-top: 6px; }
+  .thread { display: flex; flex-direction: column; gap: 10px; max-height: 58vh; overflow-y: auto; margin: 0 -4px 12px; padding: 2px 4px; }
+  .bub { max-width: 86%; padding: 10px 12px; border-radius: 16px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+  .bub.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 6px; }
+  .bub.argo { align-self: flex-start; background: var(--card2); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
+  .bub.argo.new { border-color: var(--accent); }
+  .bub b.t { display: block; margin-bottom: 4px; }
+  .bub code { background: rgba(0,0,0,.06); padding: 0 4px; border-radius: 4px; font-size: 13px; }
+  .meta2 { font-size: 11px; color: var(--muted); margin-top: -4px; }
+  .meta2.me { align-self: flex-end; }
+  .meta2 a, .meta2 button { color: var(--accent); background: none; padding: 0; font-size: 11px; text-decoration: underline; margin-left: 6px; }
+  .work { align-self: flex-start; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .dots i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); margin-right: 3px; animation: blink 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } .btn-icon.rec { animation: none; } }
+  .errb { align-self: flex-start; color: var(--danger); font-size: 13px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -144,16 +160,12 @@
   </header>
 
   <section class="card">
-    <p class="label">Risposte di Argo <span id="newCount"></span></p>
-    <div id="msgs"></div>
-  </section>
-
-  <section class="card">
-    <p class="label">Cosa devo fare?</p>
-    <textarea id="req" placeholder="Es. Fammi il riepilogo delle spese di dicembre"></textarea>
+    <p class="label">Chat con Argo <span id="newCount"></span></p>
+    <div class="thread" id="thread"></div>
+    <textarea id="req" rows="2" placeholder="Scrivi ad Argo…"></textarea>
     <div class="row">
       <button class="btn-icon" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
-      <button class="btn-main" id="send" disabled>Invia ad Argo</button>
+      <button class="btn-main" id="send" disabled>Invia</button>
     </div>
     <div class="hint" id="hint"></div>
   </section>
@@ -168,11 +180,6 @@
       <summary><span class="label">App su cui lavorare</span><span class="count" id="repoCount"></span></summary>
       <div class="repos" id="repos"></div>
     </details>
-  </section>
-
-  <section class="card">
-    <p class="label">Ultime richieste</p>
-    <ul class="hist" id="hist"></ul>
   </section>
 
   <section class="card">
@@ -271,7 +278,6 @@ const store = {
 };
 
 let selected = new Set(store.get("argo.repos", []));
-let history = store.get("argo.history", []);
 
 function renderRepos() {
   const box = $("repos");
@@ -310,36 +316,7 @@ function renderChips() {
 function fmtDate(ts) {
   return new Date(ts).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
-function renderHistory() {
-  const ul = $("hist");
-  ul.innerHTML = "";
-  if (!history.length) { ul.innerHTML = '<li class="empty">Nessuna richiesta ancora.</li>'; return; }
-  history.slice(0, 15).forEach(h => {
-    const li = document.createElement("li");
-    const d = document.createElement("div"); d.className = "txt";
-    d.textContent = h.text;
-    const m = document.createElement("div"); m.className = "meta";
-    m.textContent = fmtDate(h.ts) + (h.repos.length ? " · " + h.repos.join(", ") : "");
-    d.append(m);
-    if (h.id && signedIn) {
-      const s = document.createElement("div");
-      const done = replies.some(r => r.id === h.id);
-      s.className = "status " + (done ? "ok" : "wait");
-      s.textContent = done ? "✓ Risposta arrivata" : "In attesa di risposta…";
-      d.append(s);
-    }
-    const b = document.createElement("button"); b.textContent = "Riusa";
-    b.onclick = () => {
-      $("req").value = h.text;
-      selected = new Set(h.repos); saveRepos(); renderRepos(); updateSend();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-    li.append(d, b);
-    ul.append(li);
-  });
-}
-
-function updateSend() { $("send").disabled = !$("req").value.trim(); }
+function updateSend() { $("send").disabled = !$("req").value.trim() || !signedIn; }
 
 function newId() {
   const d = new Date(), p = n => String(n).padStart(2, "0");
@@ -347,20 +324,47 @@ function newId() {
   return `r${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-${rnd}`;
 }
 
-function send() {
-  const text = $("req").value.trim();
-  if (!text) return;
-  const id = newId();
-  const repos = [HOME_REPO, ...[...selected].filter(r => r !== HOME_REPO)].map(r => `${OWNER}/${r}`);
+// Indirizzo del Cloudflare Worker che avvia Argo (vuoto = si apre Code con la richiesta pronta)
+const WORKER_URL = "";
+
+function codeUrl(id, text, repos) {
+  const list = [HOME_REPO, ...repos.filter(r => r !== HOME_REPO)].map(r => `${OWNER}/${r}`);
   const prompt = `Argo, ${text}\n\nID richiesta: ${id}\n(Richiesta inviata dall'app Argo: alla fine manda la risposta all'app come indicato in CLAUDE.md.)`;
-  const url = "https://claude.ai/code?repositories=" + encodeURIComponent(repos.join(",")) +
-              "&prompt=" + encodeURIComponent(prompt);
-  history.unshift({ id, text, repos: [...selected], ts: Date.now() });
-  history = history.slice(0, 50);
-  store.set("argo.history", history);
-  renderHistory();
+  return "https://claude.ai/code?repositories=" + encodeURIComponent(list.join(",")) + "&prompt=" + encodeURIComponent(prompt);
+}
+
+function contesto() {
+  const items = [];
+  requests.slice(-4).forEach(q => {
+    items.push("- Davide: " + q.testo.slice(0, 500));
+    const r = replies.find(x => x.id === q.id);
+    if (r) items.push("- Argo: " + (r.testo || "").slice(0, 700));
+  });
+  return items.join("\n") || "(nessuna)";
+}
+
+async function send() {
+  const text = $("req").value.trim();
+  if (!text || !signedIn) return;
+  const id = newId(), repos = [...selected];
+  const prima = contesto();
   $("req").value = ""; updateSend();
-  window.location.href = url;
+  const node = db.ref("argo/richieste/" + id);
+  try { await node.set({ testo: text, data: Date.now(), repos, modo: WORKER_URL ? "auto" : "code" }); }
+  catch { toast("Non riesco a salvare il messaggio: controlla la connessione"); $("req").value = text; updateSend(); return; }
+  if (!WORKER_URL) { window.location.href = codeUrl(id, text, repos); return; }
+  const payload = `ID richiesta: ${id}\nRepo indicate da Davide: ${repos.length ? repos.join(", ") : "nessuna in particolare"}\n\nConversazione recente:\n${prima}\n\nNuovo messaggio di Davide:\n${text}`;
+  try {
+    const tok = await firebase.auth().currentUser.getIdToken();
+    const r = await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ text: payload }) });
+    const o = await r.json().catch(() => ({}));
+    if (r.ok && o.ok) node.update({ sessione: o.sessione || null });
+    else node.update({ errore: o.errore || ("Errore " + r.status) });
+  } catch { node.update({ errore: "Argo non raggiungibile" }); }
+}
+
+function fmtDate(ts) {
+  return new Date(ts).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 // Dettatura vocale (gratuita, dal browser)
@@ -405,9 +409,9 @@ const FIREBASE_CONFIG = {
 };
 const AUTH_EMAIL = "futsalfabbrico@gmail.com";
 
-let replies = [], signedIn = false, openId = null;
+let replies = [], requests = [], signedIn = false;
 let seen = new Set(store.get("argo.seen", []));
-let db = null, ref = null;
+let db = null, ref = null, reqRef = null;
 
 function esc(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function richText(s) {
@@ -417,38 +421,60 @@ function richText(s) {
     .replace(/`([^`]+)`/g, "<code>$1</code>");
 }
 
-function renderReplies() {
-  const box = $("msgs");
+function renderChat() {
+  const box = $("thread");
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   box.innerHTML = "";
   if (!signedIn) { $("newCount").innerHTML = ""; return; }
-  if (!replies.length) {
-    box.innerHTML = '<div class="empty">Nessuna risposta ancora. Quando Argo finisce un compito, la trovi qui.</div>';
-  }
+  const ids = new Set(requests.map(q => q.id));
+  const items = [
+    ...requests.map(q => ({ k: "q", t: q.data || 0, q })),
+    ...replies.filter(r => !ids.has(r.id)).map(r => ({ k: "r", t: r.data || 0, r }))
+  ].sort((x, y) => x.t - y.t);
+  if (!items.length) box.innerHTML = '<div class="empty">Scrivi qui sotto: Argo ti risponde in questa chat.</div>';
   const unread = replies.filter(r => !seen.has(r.id)).length;
   $("newCount").innerHTML = unread ? `<span class="badge">${unread} nuov${unread === 1 ? "a" : "e"}</span>` : "";
-  replies.forEach(r => {
-    const req = history.find(h => h.id === r.id);
+
+  const argoBubble = r => {
     const el = document.createElement("div");
-    el.className = "msg" + (seen.has(r.id) ? "" : " new") + (openId === r.id ? " open" : "");
-    el.innerHTML = `
-      <div class="msg-head"><span class="msg-title">${esc(r.titolo || "Risposta di Argo")}</span>
-      <span class="msg-date">${fmtDate(r.data || Date.now())}</span></div>
-      ${req ? `<div class="msg-req">↳ ${esc(req.text.slice(0, 90))}${req.text.length > 90 ? "…" : ""}</div>` : ""}
-      <div class="msg-body">${richText(r.testo || "")}</div>
-      <div class="msg-actions"><button data-a="copy">Copia</button><button data-a="del">Elimina</button></div>`;
-    el.querySelector(".msg-head").onclick = () => {
-      openId = openId === r.id ? null : r.id;
-      if (!seen.has(r.id)) { seen.add(r.id); store.set("argo.seen", [...seen]); }
-      renderReplies();
-    };
-    el.querySelector('[data-a="copy"]').onclick = () => {
-      navigator.clipboard && navigator.clipboard.writeText(r.testo || "");
-    };
-    el.querySelector('[data-a="del"]').onclick = () => {
-      if (confirm("Eliminare questa risposta?")) db.ref("argo/risposte/" + r.id).remove();
-    };
+    el.className = "bub argo" + (seen.has(r.id) ? "" : " new");
+    el.innerHTML = (r.titolo ? `<b class="t">${esc(r.titolo)}</b>` : "") + richText(r.testo || "");
     box.append(el);
+    const m = document.createElement("div"); m.className = "meta2";
+    m.innerHTML = `Argo · ${fmtDate(r.data || Date.now())}<button data-a="copy">Copia</button><button data-a="del">Elimina</button>`;
+    m.querySelector('[data-a="copy"]').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(r.testo || ""); toast("Copiato"); };
+    m.querySelector('[data-a="del"]').onclick = () => {
+      if (confirm("Eliminare questo scambio?")) { db.ref("argo/risposte/" + r.id).remove(); db.ref("argo/richieste/" + r.id).remove(); }
+    };
+    box.append(m);
+  };
+
+  items.forEach(it => {
+    if (it.k === "r") { argoBubble(it.r); return; }
+    const q = it.q;
+    const me = document.createElement("div"); me.className = "bub me"; me.textContent = q.testo;
+    box.append(me);
+    const mm = document.createElement("div"); mm.className = "meta2 me";
+    mm.textContent = fmtDate(q.data) + (q.repos && q.repos.length ? " · " + q.repos.join(", ") : "");
+    box.append(mm);
+    const r = replies.find(x => x.id === q.id);
+    if (r) { argoBubble(r); return; }
+    if (q.errore) {
+      const e = document.createElement("div"); e.className = "errb";
+      e.innerHTML = `${esc(q.errore)} · <a href="${esc(codeUrl(q.id, q.testo, q.repos || []))}">Apri in Code</a>`;
+      box.append(e); return;
+    }
+    const w = document.createElement("div"); w.className = "work";
+    const link = q.sessione ? ` <a href="${esc(q.sessione)}" target="_blank" rel="noopener">segui</a>`
+      : (q.modo === "code" ? ` <a href="${esc(codeUrl(q.id, q.testo, q.repos || []))}">apri in Code</a>` : "");
+    w.innerHTML = `<span class="dots"><i></i><i></i><i></i></span> Argo sta lavorando…${link}`;
+    box.append(w);
   });
+  if (nearBottom || renderChat.first !== false) box.scrollTop = box.scrollHeight;
+  renderChat.first = false;
+  if (unlocked && document.visibilityState === "visible" && unread) {
+    replies.forEach(r => seen.add(r.id)); store.set("argo.seen", [...seen]);
+  }
 }
 
 // ───────── Accesso: account (password) + PIN / Face ID, come le altre app ─────────
@@ -490,6 +516,7 @@ function openApp() {
   unlocked = true; curView = null; touch();
   $("gate").hidden = true; $("app").hidden = false;
   ["gPw", "gPin", "gPin1", "gPin2"].forEach(id => { $(id).value = ""; });
+  renderChat.first = true; renderChat();
 }
 function relock() {
   unlocked = false;
@@ -589,7 +616,9 @@ try {
     signedIn = !!user;
     if (ref) { ref.off(); ref = null; }
     if (lockRef) { lockRef.off(); lockRef = null; }
-    if (!user) { lock = undefined; replies = []; renderReplies(); renderHistory(); unlocked = false; gate("gLogin", "Accedi con la password dell'hub"); return; }
+    updateSend();
+    if (reqRef) { reqRef.off(); reqRef = null; }
+    if (!user) { lock = undefined; replies = []; requests = []; renderChat(); unlocked = false; gate("gLogin", "Accedi con la password dell'hub"); return; }
     // Lucchetto (PIN + dispositivi Face ID) in argo/lock
     lockRef = db.ref("argo/lock");
     lockRef.on("value", snap => {
@@ -602,14 +631,21 @@ try {
       }
     }, () => { lock = null; if (!unlocked) showLockView(); });
     // Risposte
-    ref = db.ref("argo/risposte").orderByChild("data").limitToLast(30);
+    ref = db.ref("argo/risposte").orderByChild("data").limitToLast(40);
     ref.on("value", snap => {
       const list = [];
       snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
-      replies = list.reverse();
-      renderReplies(); renderHistory();
+      replies = list;
+      renderChat();
     }, () => {
-      $("msgs").innerHTML = '<div class="err">Non riesco a leggere le risposte: controlla la connessione.</div>';
+      $("thread").innerHTML = '<div class="err">Non riesco a leggere la chat: controlla la connessione.</div>';
+    });
+    reqRef = db.ref("argo/richieste").orderByChild("data").limitToLast(40);
+    reqRef.on("value", snap => {
+      const list = [];
+      snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
+      requests = list;
+      renderChat();
     });
   });
 } catch (e) {
@@ -647,7 +683,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
 }
 
-renderRepos(); renderChips(); renderHistory(); updateSend();
+renderRepos(); renderChips(); updateSend();
 </script>
 </body>
 </html>
