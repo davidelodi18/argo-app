@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.11';</script>
+<script>window.APP_BUILD='2026-12-21.12';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -630,7 +630,7 @@ function disegnaReport(rep) {
         const pts = vs.map((v, i) => [i / (vs.length - 1) * W, H - 8 - (v - mn) / sp * (H - 16)]);
         const path = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
         d.innerHTML = tit + `<svg viewBox="0 0 ${W} ${H}" class="spark" role="img" aria-label="${esc(b.titolo || "andamento")}"><path d="${path} L ${W} ${H} L 0 ${H} Z" class="area"/><path d="${path}" class="ln"/>${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.5"/>`).join("")}</svg>
-          <div class="sx"><span>${esc(String(dati[0].label ?? ""))}: ${numIt(vs[0])}</span><span>${esc(String(dati[dati.length - 1].label ?? ""))}: ${numIt(vs[vs.length - 1])}${b.unita ? " " + esc(b.unita) : ""}</span></div>`;
+          <div class="sx"><span>${esc(String(dati[0].label ?? ""))}: ${numIt(vs[0])}${b.unita ? " " + esc(b.unita) : ""}</span><span>${esc(String(dati[dati.length - 1].label ?? ""))}: ${numIt(vs[vs.length - 1])}${b.unita ? " " + esc(b.unita) : ""}</span></div>`;
       } else d.innerHTML = tit;
     } else if (b.tipo === "tabella") {
       const col = (b.colonne || []).slice(0, 6);
