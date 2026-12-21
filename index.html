@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.9';</script>
+<script>window.APP_BUILD='2026-12-21.10';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -295,9 +295,14 @@ const REPOS = [
 
 const QUICK = [
   { g: "☀️ Giornata", items: [
-    { label: "☀️ Recap giornata", text: "Fammi il recap di oggi: impegni e promemoria dal calendario Giornata, scadenze di famiglia in arrivo nei prossimi 7 giorni, e il meteo di oggi a Fabbrico (Open-Meteo, gratuito). Breve, in ordine di orario." },
+    { label: "☀️ Recap giornata", text: "Fammi il recap di oggi: impegni e promemoria dal calendario Giornata, scadenze di famiglia in arrivo nei prossimi 7 giorni, le mail importanti non lette, e il meteo di oggi a Fabbrico (Open-Meteo, gratuito). Breve, in ordine di orario." },
     { label: "🗓️ La mia settimana", text: "Fammi il quadro dei prossimi 7 giorni: impegni dal calendario Giornata giorno per giorno, scadenze e bollette di famiglia, eventi di Pro Loco e Torneo del Prete. Segnalami i giorni più pieni." },
     { label: "✅ Cose da fare", text: "Raccogli le cose da fare aperte: impegni non fatti del calendario, liste e promemoria, note recenti del Quaderno con azioni. Dammi una lista unica in ordine di urgenza." }
+  ]},
+  { g: "📧 Posta", items: [
+    { label: "📧 Mail importanti", text: "Leggi le mail non lette degli ultimi 3 giorni e dimmi solo quelle importanti: mittente, di cosa si tratta e cosa devo fare, con eventuali scadenze. Ignora newsletter e pubblicità." },
+    { label: "🧾 Fatture e pagamenti", text: "Cerca nella posta degli ultimi 30 giorni fatture, ricevute, bollette e richieste di pagamento: elenco con importo, scadenza e se risultano già pagate." },
+    { label: "✍️ Rispondi a una mail", text: "Aiutami a rispondere a una mail: trova la mail di [MITTENTE/ARGOMENTO], riassumila e scrivimi una bozza di risposta. Non inviarla." }
   ]},
   { g: "💶 Soldi", items: [
     { label: "💶 Spese del mese", text: "Fammi il riepilogo delle spese di questo mese dalla mia contabilità personale: totali per categoria e differenze rispetto al mese scorso." },
