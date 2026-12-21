@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.7';</script>
+<script>window.APP_BUILD='2026-12-21.8';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -231,14 +231,13 @@
     </div>
 
     <div id="gPinBox" hidden style="display:grid;gap:12px;justify-items:center;width:100%">
-      <button class="go" id="gBio" hidden>Sblocca con Face ID</button>
+      <button class="go" id="gBio" hidden>🔑 Accedi con passkey</button>
       <input class="pin" id="gPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" aria-label="PIN">
       <button class="alt" id="gPinBtn">Sblocca con PIN</button>
-      <button class="lnk" id="gBioSet" hidden>Attiva Face ID per le prossime volte</button>
     </div>
 
     <div id="gOffer" hidden style="display:grid;gap:12px;justify-items:center;width:100%">
-      <button class="go" id="gOfferYes">Attiva Face ID / Touch ID</button>
+      <button class="go" id="gOfferYes">🔑 Attiva passkey</button>
       <button class="lnk" id="gOfferNo">Non ora</button>
     </div>
 
@@ -579,12 +578,11 @@ function gate(view, sub) {
   $("gErr").textContent = "";
   $("gMinBox").hidden = !(view === "gPinBox" || view === "gSet");
   $("gOut").hidden = !(view === "gPinBox" || view === "gSet" || view === "gOffer");
-  const bio = view === "gPinBox" && bioOk() && myBio();
+  const bio = view === "gPinBox" && bioOk();
   $("gBio").hidden = !bio;
-  $("gBioSet").hidden = !(view === "gPinBox" && bioOk() && !myBio());
   $("gate").hidden = false; $("app").hidden = true;
   const f = { gLogin: "gPw", gSet: "gPin1", gPinBox: "gPin" }[view];
-  if (bio) { if (!bioTried) { bioTried = true; setTimeout(() => bioUnlock(true), 350); } }
+  if (bio && myBio()) { if (!bioTried) { bioTried = true; setTimeout(() => bioUnlock(true), 350); } }
   else if (f) setTimeout(() => $(f).focus(), 50);
 }
 let bioTried = false;
@@ -655,7 +653,7 @@ $("gPin2").addEventListener("keydown", e => { if (e.key === "Enter") $("gSetBtn"
 function afterPin() {
   const mine = lsGet("argo.bioId");
   const registered = !!mine && creds().some(c => c.id === mine);
-  if (bioOk() && !registered && lsGet("argo.bioSkip") !== "1") gate("gOffer", "Vuoi aprire Argo con Face ID / Touch ID?");
+  if (bioOk() && !registered) gate("gOffer", "Vuoi entrare con la passkey (Face ID) le prossime volte?");
   else openApp();
 }
 $("gOfferNo").onclick = () => { lsSet("argo.bioSkip", "1"); openApp(); };
@@ -671,26 +669,24 @@ async function registerBio() {
   lsSet("argo.bioId", id);
 }
 $("gOfferYes").onclick = async () => {
-  try { await registerBio(); toast("Face ID / Touch ID attivato"); }
+  try { await registerBio(); toast("Passkey attivata: dalla prossima volta entri col viso"); }
   catch { toast("Face ID non attivato: userai il PIN"); }
   openApp();
 };
-// Dalla schermata di blocco: PIN + attiva Face ID in un colpo
-$("gBioSet").onclick = async () => {
-  const pin = $("gPin").value;
-  if (!pin) { $("gErr").textContent = "Scrivi il PIN qui sopra, poi premi di nuovo Attiva Face ID"; $("gPin").focus(); return; }
-  if (!lock || await hashPin(pin, lock.salt) !== lock.hash) { $("gErr").textContent = "PIN errato"; $("gPin").value = ""; return; }
-  try { await registerBio(); toast("Face ID attivato: dalla prossima volta si apre da solo"); }
-  catch { toast("Face ID non attivato"); }
-  openApp();
-};
 async function bioUnlock(auto) {
+  const known = creds();
   try {
-    await navigator.credentials.get({ publicKey: {
-      challenge: rnd(32), rpId: location.hostname, timeout: 60000, userVerification: "required",
-      allowCredentials: creds().map(c => ({ type: "public-key", id: unb64u(c.id) })) } });
+    const pk = { challenge: rnd(32), rpId: location.hostname, timeout: 60000, userVerification: "required" };
+    if (myBio()) pk.allowCredentials = known.map(c => ({ type: "public-key", id: unb64u(c.id) }));
+    const a = await navigator.credentials.get({ publicKey: pk });
+    const id = b64u(a.rawId);
+    if (!known.some(c => c.id === id)) { $("gErr").textContent = "Passkey non riconosciuta: entra con il PIN e attivala"; return; }
+    lsSet("argo.bioId", id);
     openApp();
-  } catch { $("gErr").textContent = auto ? "Tocca Sblocca con Face ID, oppure usa il PIN" : "Face ID non riuscito: usa il PIN"; }
+  } catch {
+    $("gErr").textContent = auto ? "Tocca Accedi con passkey, oppure usa il PIN"
+      : (known.length ? "Passkey non riuscita: usa il PIN" : "Nessuna passkey ancora: entra con il PIN e attivala");
+  }
 }
 $("gBio").onclick = () => bioUnlock(false);
 
