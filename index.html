@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.5';</script>
+<script>window.APP_BUILD='2026-12-21.6';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -140,6 +140,7 @@
   @keyframes blink { 50% { opacity: .25; } }
   @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } .btn-icon.rec { animation: none; } }
   .errb { align-self: flex-start; color: var(--danger); font-size: 13px; }
+  .lnk2 { background: none; color: var(--muted); font-size: 13px; text-decoration: underline; padding: 8px 0 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -179,6 +180,18 @@
     <details id="repoBox">
       <summary><span class="label">App su cui lavorare</span><span class="count" id="repoCount"></span></summary>
       <div class="repos" id="repos"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details id="cfgBox">
+      <summary><span class="label">Collega Argo</span><span class="count" id="cfgState">non collegato</span></summary>
+      <p class="hint" style="margin:0 0 10px">Incolla il token GitHub di Argo (permesso Actions sulla repo argo). Resta salvato nel tuo database, visibile solo con il tuo account.</p>
+      <div class="login">
+        <input type="password" id="cfgTok" autocomplete="off" placeholder="Token GitHub" aria-label="Token GitHub di Argo">
+        <button id="cfgSave">Salva</button>
+      </div>
+      <button class="lnk2" id="cfgDel" hidden>Scollega</button>
     </details>
   </section>
 
@@ -324,8 +337,10 @@ function newId() {
   return `r${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-${rnd}`;
 }
 
-// Indirizzo del Cloudflare Worker che avvia Argo (vuoto = si apre Code con la richiesta pronta)
-const WORKER_URL = "";
+// Argo gira in GitHub Actions (repo argo, workflow argo.yml), avviato con il token salvato in argo/config/github
+const GH_REPO = "davidelodi18/argo", GH_WF = "argo.yml";
+const RUNS_URL = `https://github.com/${GH_REPO}/actions/workflows/${GH_WF}`;
+let ghToken = null;
 
 function codeUrl(id, text, repos) {
   const list = [HOME_REPO, ...repos.filter(r => r !== HOME_REPO)].map(r => `${OWNER}/${r}`);
@@ -350,22 +365,26 @@ async function send() {
   const prima = contesto();
   $("req").value = ""; updateSend();
   const node = db.ref("argo/richieste/" + id);
-  try { await node.set({ testo: text, data: Date.now(), repos, modo: WORKER_URL ? "auto" : "code" }); }
+  try { await node.set({ testo: text, data: Date.now(), repos, modo: ghToken ? "auto" : "code" }); }
   catch { toast("Non riesco a salvare il messaggio: controlla la connessione"); $("req").value = text; updateSend(); return; }
-  if (!WORKER_URL) { window.location.href = codeUrl(id, text, repos); return; }
+  if (!ghToken) { window.location.href = codeUrl(id, text, repos); return; }
   const payload = `ID richiesta: ${id}\nRepo indicate da Davide: ${repos.length ? repos.join(", ") : "nessuna in particolare"}\n\nConversazione recente:\n${prima}\n\nNuovo messaggio di Davide:\n${text}`;
   try {
-    const tok = await firebase.auth().currentUser.getIdToken();
-    const r = await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ text: payload }) });
-    const o = await r.json().catch(() => ({}));
-    if (r.ok && o.ok) node.update({ sessione: o.sessione || null });
-    else node.update({ errore: o.errore || ("Errore " + r.status) });
-  } catch { node.update({ errore: "Argo non raggiungibile" }); }
+    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}/dispatches`, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "main", inputs: { id, messaggio: payload.slice(0, 60000) } })
+    });
+    if (r.status === 204 || r.ok) node.update({ sessione: RUNS_URL });
+    else {
+      const motivo = r.status === 401 ? "Token GitHub non valido: ricollega Argo"
+        : r.status === 403 || r.status === 404 ? "Il token non ha il permesso Actions sulla repo argo"
+        : "GitHub non ha avviato Argo (errore " + r.status + ")";
+      node.update({ errore: motivo });
+    }
+  } catch { node.update({ errore: "GitHub non raggiungibile" }); }
 }
 
-function fmtDate(ts) {
-  return new Date(ts).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-}
 
 // Dettatura vocale (gratuita, dal browser)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -411,7 +430,7 @@ const AUTH_EMAIL = "futsalfabbrico@gmail.com";
 
 let replies = [], requests = [], signedIn = false;
 let seen = new Set(store.get("argo.seen", []));
-let db = null, ref = null, reqRef = null;
+let db = null, ref = null, reqRef = null, cfgRef = null;
 
 function esc(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function richText(s) {
@@ -465,7 +484,7 @@ function renderChat() {
       box.append(e); return;
     }
     const w = document.createElement("div"); w.className = "work";
-    const link = q.sessione ? ` <a href="${esc(q.sessione)}" target="_blank" rel="noopener">segui</a>`
+    const link = q.sessione ? ` <a href="${esc(q.sessione)}" target="_blank" rel="noopener">segui su GitHub</a>`
       : (q.modo === "code" ? ` <a href="${esc(codeUrl(q.id, q.testo, q.repos || []))}">apri in Code</a>` : "");
     w.innerHTML = `<span class="dots"><i></i><i></i><i></i></span> Argo sta lavorando…${link}`;
     box.append(w);
@@ -607,6 +626,17 @@ $("gBio").onclick = async () => {
 };
 
 $("btnLock").onclick = () => relock();
+$("cfgSave").onclick = async () => {
+  const t = $("cfgTok").value.trim();
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t)) { toast("Questo non sembra un token GitHub"); return; }
+  try {
+    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}`, { headers: { Authorization: "Bearer " + t, Accept: "application/vnd.github+json" } });
+    if (!r.ok) { toast(r.status === 404 ? "Il token non vede il workflow di Argo: controlla repo e permessi" : "Token non valido (errore " + r.status + ")"); return; }
+    await db.ref("argo/config/github").set(t);
+    $("cfgTok").value = ""; $("cfgBox").open = false; toast("Argo collegato ✓");
+  } catch { toast("Controllo non riuscito: verifica la connessione"); }
+};
+$("cfgDel").onclick = () => { if (confirm("Scollegare Argo da GitHub?")) db.ref("argo/config/github").remove(); };
 $("gOut").onclick = () => { unlocked = false; firebase.auth().signOut(); };
 
 try {
@@ -639,6 +669,13 @@ try {
       renderChat();
     }, () => {
       $("thread").innerHTML = '<div class="err">Non riesco a leggere la chat: controlla la connessione.</div>';
+    });
+    if (cfgRef) cfgRef.off();
+    cfgRef = db.ref("argo/config/github");
+    cfgRef.on("value", snap => {
+      ghToken = snap.val() || null;
+      $("cfgState").textContent = ghToken ? "collegato ✓" : "non collegato";
+      $("cfgDel").hidden = !ghToken;
     });
     reqRef = db.ref("argo/richieste").orderByChild("data").limitToLast(40);
     reqRef.on("value", snap => {
