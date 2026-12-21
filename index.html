@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
+<script>window.APP_BUILD='2026-12-21.1';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -90,30 +91,60 @@
   .status.wait { color: var(--muted); }
   .sub { color: var(--muted); font-size: 12px; text-align: right; margin-top: 10px; }
   .sub button { background: none; color: var(--muted); padding: 0; font-size: 12px; text-decoration: underline; }
+
+  header { justify-content: space-between; }
+  .hl { display: flex; align-items: center; gap: 12px; }
+  .hbtns { display: flex; gap: 8px; }
+  .hbtn { background: var(--card); border: 1px solid var(--line); color: var(--text); width: 44px; height: 44px; padding: 0;
+    border-radius: 12px; display: grid; place-items: center; }
+  .hbtn svg { width: 20px; height: 20px; }
+  .gate { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; align-items: center; justify-content: center;
+    padding: 24px; padding-top: calc(env(safe-area-inset-top) + 24px); }
+  .gate .box { width: 100%; max-width: 340px; display: grid; gap: 14px; justify-items: center; text-align: center; }
+  .gate img { width: 72px; height: 72px; border-radius: 18px; }
+  .gate h2 { margin: 4px 0 0; font-size: 24px; }
+  .gate .sub2 { color: var(--muted); font-size: 14px; margin-top: -6px; }
+  .gate input { width: 100%; max-width: 260px; background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 12px; padding: 13px; font: inherit; font-size: 17px; text-align: center; outline: none; }
+  .gate input:focus { border-color: var(--accent); }
+  .gate input.pin { font-size: 24px; letter-spacing: 10px; max-width: 220px; }
+  .gate .go { width: 100%; max-width: 260px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .gate .alt { width: 100%; max-width: 260px; background: var(--card); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  .gate .lnk { background: none; color: var(--muted); font-size: 13px; text-decoration: underline; padding: 6px; }
+  .gate .lockmin { display: grid; gap: 6px; justify-items: center; font-size: 12px; color: var(--muted); }
+  .gate select { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; font: inherit; font-size: 13px; }
+  .gate .err { min-height: 18px; }
+  .upd { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 40; max-width: 616px; margin: 0 auto;
+    background: var(--text); color: #fff; border-radius: 14px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .upd span { flex: 1; font-size: 14px; }
+  .upd button { background: var(--accent); color: #fff; padding: 9px 14px; font-weight: 700; font-size: 14px; }
+  .upd .x { background: transparent; color: #fff; padding: 9px; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 76px); z-index: 60;
+    background: var(--text); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90vw; text-align: center; }
+  .ver { color: var(--muted); font-size: 11px; text-align: center; margin-top: 6px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="app" hidden>
   <header>
-    <img src="icon-180.png?v=2" alt="">
-    <div>
-      <h1>Argo</h1>
-      <p>Il tuo assistente e i suoi agenti</p>
+    <div class="hl">
+      <img src="icon-180.png?v=2" alt="">
+      <div>
+        <h1>Argo</h1>
+        <p>Il tuo assistente e i suoi agenti</p>
+      </div>
+    </div>
+    <div class="hbtns">
+      <button class="hbtn" id="btnUpd" aria-label="Aggiorna app" title="Aggiorna app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></button>
+      <button class="hbtn" id="btnLock" aria-label="Blocca app" title="Blocca app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
     </div>
   </header>
 
   <section class="card">
     <p class="label">Risposte di Argo <span id="newCount"></span></p>
-    <div id="loginBox" style="display:none">
-      <form class="login" id="loginForm" autocomplete="on">
-        <input type="email" name="username" value="futsalfabbrico@gmail.com" autocomplete="username" style="display:none" aria-hidden="true">
-        <input type="password" id="pw" autocomplete="current-password" placeholder="Password dell'hub" aria-label="Password">
-        <button type="submit" id="loginBtn">Entra</button>
-      </form>
-      <div class="err" id="loginErr"></div>
-    </div>
     <div id="msgs"></div>
-    <div class="sub" id="subBox" style="display:none"><button id="logout">Esci</button></div>
   </section>
 
   <section class="card">
@@ -144,7 +175,53 @@
   </section>
 
   <p class="link"><a href="https://claude.ai/code" target="_blank" rel="noopener">Apri le sessioni di Code →</a></p>
+  <p class="ver" id="ver"></p>
 </div>
+
+<div class="gate" id="gate">
+  <div class="box">
+    <img src="icon-180.png?v=2" alt="">
+    <h2>Argo</h2>
+    <p class="sub2" id="gSub">Caricamento…</p>
+
+    <form id="gLogin" hidden style="display:grid;gap:12px;justify-items:center;width:100%">
+      <input type="email" name="username" value="futsalfabbrico@gmail.com" autocomplete="username" hidden>
+      <input type="password" id="gPw" autocomplete="current-password" placeholder="Password" aria-label="Password dell'hub">
+      <button class="go" type="submit" id="gPwBtn">Entra</button>
+    </form>
+
+    <div id="gSet" hidden style="display:grid;gap:12px;justify-items:center;width:100%">
+      <input class="pin" id="gPin1" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" aria-label="Nuovo PIN">
+      <input class="pin" id="gPin2" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Ripeti" aria-label="Ripeti il PIN">
+      <button class="go" id="gSetBtn">Imposta PIN</button>
+    </div>
+
+    <div id="gPinBox" hidden style="display:grid;gap:12px;justify-items:center;width:100%">
+      <button class="go" id="gBio" hidden>Sblocca con Face ID</button>
+      <input class="pin" id="gPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" aria-label="PIN">
+      <button class="alt" id="gPinBtn">Sblocca con PIN</button>
+    </div>
+
+    <div id="gOffer" hidden style="display:grid;gap:12px;justify-items:center;width:100%">
+      <button class="go" id="gOfferYes">Attiva Face ID / Touch ID</button>
+      <button class="lnk" id="gOfferNo">Non ora</button>
+    </div>
+
+    <div class="err" id="gErr"></div>
+
+    <label class="lockmin" id="gMinBox" hidden>Blocca di nuovo dopo
+      <select id="gMin"></select>
+    </label>
+    <button class="lnk" id="gOut" hidden>Esci dall'account</button>
+  </div>
+</div>
+
+<div class="upd" id="upd" hidden>
+  <span>Nuova versione disponibile</span>
+  <button id="updGo">Aggiorna</button>
+  <button class="x" id="updX" aria-label="Chiudi">✕</button>
+</div>
+<div class="toast" id="toast" hidden></div>
 
 <script>
 const OWNER = "davidelodi18";
@@ -366,51 +443,201 @@ function renderReplies() {
   });
 }
 
-function showLogin(show) {
-  $("loginBox").style.display = show ? "block" : "none";
-  $("subBox").style.display = show ? "none" : "block";
+// ───────── Accesso: account (password) + PIN / Face ID, come le altre app ─────────
+const LOCK_OPZ = [[2,"2 minuti"],[15,"15 minuti"],[60,"1 ora"],[240,"4 ore"],[480,"8 ore"],[1440,"24 ore"]];
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const lockMin = () => { const v = parseInt(lsGet("argo.lockMin"), 10); return LOCK_OPZ.some(o => o[0] === v) ? v : 2; };
+const touch = () => lsSet("argo.lockSeen", String(Date.now()));
+let lock = undefined, unlocked = false, lockRef = null, curView = null;
+
+function b64u(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function unb64u(str) { str = str.replace(/-/g, "+").replace(/_/g, "/"); while (str.length % 4) str += "="; return Uint8Array.from(atob(str), c => c.charCodeAt(0)); }
+function rnd(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+async function hashPin(pin, salt) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + "|" + pin));
+  return b64u(d);
 }
+const bioOk = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+const creds = () => Object.values((lock && lock.creds) || {}).filter(c => c && c.id);
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+function gate(view, sub) {
+  curView = view;
+  ["gLogin", "gSet", "gPinBox", "gOffer"].forEach(id => { $(id).hidden = id !== view; });
+  $("gSub").textContent = sub || "";
+  $("gErr").textContent = "";
+  $("gMinBox").hidden = !(view === "gPinBox" || view === "gSet");
+  $("gOut").hidden = !(view === "gPinBox" || view === "gSet" || view === "gOffer");
+  $("gBio").hidden = !(view === "gPinBox" && creds().length && bioOk());
+  $("gate").hidden = false; $("app").hidden = true;
+  const f = { gLogin: "gPw", gSet: "gPin1", gPinBox: "gPin" }[view];
+  if (f && !(view === "gPinBox" && !$("gBio").hidden)) setTimeout(() => $(f).focus(), 50);
+}
+function openApp() {
+  unlocked = true; curView = null; touch();
+  $("gate").hidden = true; $("app").hidden = false;
+  ["gPw", "gPin", "gPin1", "gPin2"].forEach(id => { $(id).value = ""; });
+}
+function relock() {
+  unlocked = false;
+  if (!firebase.auth().currentUser) { gate("gLogin", "Accedi con la password dell'hub"); return; }
+  showLockView();
+}
+function showLockView() {
+  if (lock === undefined) { gate(null, "Caricamento…"); return; }
+  if (!lock || !lock.hash) gate("gSet", "Scegli un PIN per aprire Argo (4–8 cifre)");
+  else gate("gPinBox", "Inserisci il PIN");
+}
+
+LOCK_OPZ.forEach(([v, l]) => { const o = document.createElement("option"); o.value = v; o.textContent = l; $("gMin").append(o); });
+$("gMin").value = String(lockMin());
+$("gMin").onchange = e => lsSet("argo.lockMin", e.target.value);
+
+// Riblocca dopo il tempo scelto con l'app in background
+let hiddenSince = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { hiddenSince = Date.now(); if (unlocked) touch(); }
+  else if (unlocked && hiddenSince && Date.now() - hiddenSince > lockMin() * 60000) relock();
+});
+setInterval(() => { if (unlocked && document.visibilityState === "visible") touch(); }, 30000);
+window.addEventListener("pointerdown", () => { if (unlocked) touch(); }, { passive: true });
+
+// Password dell'account (una volta per dispositivo)
+$("gLogin").onsubmit = async e => {
+  e.preventDefault();
+  const pw = $("gPw").value; if (!pw) return;
+  $("gPwBtn").disabled = true; $("gErr").textContent = "";
+  try { await firebase.auth().signInWithEmailAndPassword(AUTH_EMAIL, pw); }
+  catch (ex) { $("gErr").textContent = ex && ex.code === "auth/network-request-failed" ? "Sei offline, riprova." : "Password non valida."; }
+  $("gPwBtn").disabled = false; $("gPw").value = "";
+};
+
+// Imposta PIN (prima volta)
+$("gSetBtn").onclick = async () => {
+  const a = $("gPin1").value, b = $("gPin2").value;
+  if (!/^\d{4,8}$/.test(a)) { $("gErr").textContent = "Il PIN deve avere da 4 a 8 cifre"; return; }
+  if (a !== b) { $("gErr").textContent = "I due PIN non coincidono"; $("gPin2").value = ""; return; }
+  try {
+    const salt = b64u(rnd(16));
+    await db.ref("argo/lock").update({ salt, hash: await hashPin(a, salt), creato: Date.now() });
+    afterPin();
+  } catch { $("gErr").textContent = "Non riesco a salvare il PIN: controlla la connessione."; }
+};
+
+// Sblocco con PIN
+async function tryPin() {
+  const pin = $("gPin").value; if (!pin || !lock) return;
+  if (await hashPin(pin, lock.salt) !== lock.hash) { $("gErr").textContent = "PIN errato"; $("gPin").value = ""; return; }
+  afterPin();
+}
+$("gPinBtn").onclick = tryPin;
+$("gPin").addEventListener("keydown", e => { if (e.key === "Enter") tryPin(); });
+$("gPin2").addEventListener("keydown", e => { if (e.key === "Enter") $("gSetBtn").click(); });
+
+// Dopo il PIN propone Face ID / Touch ID se questo dispositivo non è registrato
+function afterPin() {
+  const mine = lsGet("argo.bioId");
+  const registered = !!mine && creds().some(c => c.id === mine);
+  if (bioOk() && !registered && lsGet("argo.bioSkip") !== "1") gate("gOffer", "Vuoi aprire Argo con Face ID / Touch ID?");
+  else openApp();
+}
+$("gOfferNo").onclick = () => { lsSet("argo.bioSkip", "1"); openApp(); };
+$("gOfferYes").onclick = async () => {
+  try {
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: rnd(32), rp: { name: "Argo", id: location.hostname },
+      user: { id: rnd(16), name: "argo", displayName: "Argo" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
+      timeout: 60000 } });
+    const id = b64u(cred.rawId);
+    await db.ref("argo/lock/creds/" + id.slice(0, 40).replace(/[.#$\[\]\/]/g, "_")).set({ id, nome: navigator.platform || "dispositivo", data: Date.now() });
+    lsSet("argo.bioId", id);
+    toast("Face ID / Touch ID attivato");
+  } catch { toast("Face ID non attivato: userai il PIN"); }
+  openApp();
+};
+$("gBio").onclick = async () => {
+  try {
+    await navigator.credentials.get({ publicKey: {
+      challenge: rnd(32), rpId: location.hostname, timeout: 60000, userVerification: "required",
+      allowCredentials: creds().map(c => ({ type: "public-key", id: unb64u(c.id) })) } });
+    openApp();
+  } catch { $("gErr").textContent = "Face ID non riuscito: usa il PIN"; }
+};
+
+$("btnLock").onclick = () => relock();
+$("gOut").onclick = () => { unlocked = false; firebase.auth().signOut(); };
 
 try {
   firebase.initializeApp(FIREBASE_CONFIG);
   db = firebase.database();
   firebase.auth().onAuthStateChanged(user => {
     signedIn = !!user;
-    showLogin(!user);
     if (ref) { ref.off(); ref = null; }
-    if (user) {
-      ref = db.ref("argo/risposte").orderByChild("data").limitToLast(30);
-      ref.on("value", snap => {
-        const list = [];
-        snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
-        replies = list.reverse();
-        renderReplies(); renderHistory();
-      }, err => {
-        $("msgs").innerHTML = '<div class="err">Non riesco a leggere le risposte: controlla le regole del database.</div>';
-      });
-    } else {
-      replies = []; renderReplies(); renderHistory();
-    }
+    if (lockRef) { lockRef.off(); lockRef = null; }
+    if (!user) { lock = undefined; replies = []; renderReplies(); renderHistory(); unlocked = false; gate("gLogin", "Accedi con la password dell'hub"); return; }
+    // Lucchetto (PIN + dispositivi Face ID) in argo/lock
+    lockRef = db.ref("argo/lock");
+    lockRef.on("value", snap => {
+      const first = lock === undefined; lock = snap.val() || null;
+      if (!unlocked && curView !== "gOffer") {
+        // riapertura entro il tempo scelto: resta sbloccata
+        const seen = parseInt(lsGet("argo.lockSeen"), 10) || 0;
+        if (first && lock && lock.hash && lockMin() > 2 && Date.now() - seen < lockMin() * 60000) openApp();
+        else showLockView();
+      }
+    }, () => { lock = null; if (!unlocked) showLockView(); });
+    // Risposte
+    ref = db.ref("argo/risposte").orderByChild("data").limitToLast(30);
+    ref.on("value", snap => {
+      const list = [];
+      snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
+      replies = list.reverse();
+      renderReplies(); renderHistory();
+    }, () => {
+      $("msgs").innerHTML = '<div class="err">Non riesco a leggere le risposte: controlla la connessione.</div>';
+    });
   });
 } catch (e) {
-  $("msgs").innerHTML = '<div class="err">Firebase non disponibile: controlla la connessione.</div>';
+  gate(null, "Firebase non disponibile: controlla la connessione e riprova.");
 }
 
-$("loginForm").onsubmit = async e => {
-  e.preventDefault();
-  const pw = $("pw").value;
-  if (!pw) return;
-  $("loginBtn").disabled = true; $("loginErr").textContent = "";
+// ───────── Aggiornamento app (come le altre: APP_BUILD + banner + tasto) ─────────
+const APP_BUILD = window.APP_BUILD || "";
+$("ver").textContent = "Versione " + APP_BUILD;
+async function buildOnline() {
+  const r = await fetch(location.pathname + "?build=" + Date.now(), { cache: "no-store" });
+  const m = (await r.text()).match(/window\.APP_BUILD='([^']+)'/);
+  return m ? m[1] : null;
+}
+function reloadApp() { location.replace(location.pathname + "?v=" + Date.now()); }
+async function checkUpdate(manual) {
   try {
-    await firebase.auth().signInWithEmailAndPassword(AUTH_EMAIL, pw);
-    $("pw").value = "";
-  } catch (ex) {
-    $("loginErr").textContent = ex && ex.code === "auth/network-request-failed"
-      ? "Sei offline, riprova." : "Password non valida.";
-  }
-  $("loginBtn").disabled = false;
-};
-$("logout").onclick = () => firebase.auth().signOut();
+    const b = await buildOnline();
+    if (b && b !== APP_BUILD) {
+      if (manual) { toast("Aggiornamento alla versione " + b + "…"); setTimeout(reloadApp, 600); }
+      else if (!checkUpdate.closed) $("upd").hidden = false;
+    } else if (manual) toast("App già aggiornata (versione " + APP_BUILD + ")");
+  } catch { if (manual) toast("Controllo non riuscito: verifica la connessione"); }
+}
+$("btnUpd").onclick = () => checkUpdate(true);
+$("updGo").onclick = reloadApp;
+$("updX").onclick = () => { checkUpdate.closed = true; $("upd").hidden = true; };
+checkUpdate(false);
+setInterval(() => checkUpdate(false), 10 * 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(false); });
+if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
+
+// Offline: service worker (pagina prima dalla rete, librerie dalla cache)
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
 
 renderRepos(); renderChips(); renderHistory(); updateSend();
 </script>
