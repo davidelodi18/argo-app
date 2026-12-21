@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.3';</script>
+<script>window.APP_BUILD='2026-12-21.4';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -48,6 +48,7 @@
   .chip { background: var(--card2); color: var(--text); border: 1px solid var(--line); padding: 8px 12px;
     border-radius: 999px; font-size: 14px; }
   .chip:active { border-color: var(--accent); }
+  a.chip { text-decoration: none; display: inline-flex; align-items: center; min-height: 36px; }
   .repos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .repo { display: flex; align-items: center; gap: 8px; background: var(--card2); border: 1px solid var(--line);
     border-radius: 10px; padding: 8px 10px; font-size: 14px; user-select: none; }
@@ -174,7 +175,14 @@
     <ul class="hist" id="hist"></ul>
   </section>
 
-  <p class="link"><a href="https://claude.ai/code" target="_blank" rel="noopener">Apri le sessioni di Code →</a></p>
+  <section class="card">
+    <p class="label">Collegamenti</p>
+    <div class="chips">
+      <a class="chip" href="https://davidelodi18.github.io/personalhub/">🏠 Hub personale</a>
+      <a class="chip" href="https://torneodelpretefavreg.github.io/hub/">📦 Hub TDP</a>
+      <a class="chip" href="https://claude.ai/code" target="_blank" rel="noopener">⌨️ Sessioni di Code</a>
+    </div>
+  </section>
   <p class="ver" id="ver"></p>
 </div>
 
