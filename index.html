@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.1';</script>
+<script>window.APP_BUILD='2026-12-21.2';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -632,7 +632,7 @@ $("updX").onclick = () => { checkUpdate.closed = true; $("upd").hidden = true; }
 checkUpdate(false);
 setInterval(() => checkUpdate(false), 10 * 60000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(false); });
-if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
+if (/[?&]v=\d+/.test(location.search)) window.history.replaceState(null, "", location.pathname + location.hash);
 
 // Offline: service worker (pagina prima dalla rete, librerie dalla cache)
 if ("serviceWorker" in navigator && location.protocol === "https:") {
