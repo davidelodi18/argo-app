@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.13';</script>
+<script>window.APP_BUILD='2026-12-21.14';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -876,7 +876,7 @@ setRep(repMode);
 const VAPID_PUB = "BG0yqNr4HJYc2X-x1RxEFig94D7kToAF7DbhCgvG4WXz-IMcWA1gRQsXHPpwQEiKHh5xDqU0EwXK98hSnrdcCzI";
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-function b64u(s) { const p = "=".repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+function chiaveVapid(s) { const p = "=".repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); }
 function statoNotifiche() {
   const supp = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   $("nIos").hidden = !(isIOS && !standalone);
@@ -892,7 +892,7 @@ async function attivaNotifiche() {
     if (perm !== "granted") { toast(perm === "denied" ? "Notifiche bloccate: riattivale nelle impostazioni del browser" : "Permesso non concesso"); statoNotifiche(); return; }
     const reg = await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) });
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chiaveVapid(VAPID_PUB) });
     try { localStorage.setItem("argo.push", JSON.stringify(sub)); } catch {}
     statoNotifiche();
     await provaNotifica(true);
