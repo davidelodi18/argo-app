@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-22.12';</script>
+<script>window.APP_BUILD='2026-12-22.13';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -191,6 +191,11 @@
   .sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.4); }
   .sheet-p { position: relative; width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg);
     border-radius: 20px 20px 0 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 20px); box-shadow: 0 -8px 30px rgba(0,0,0,.2); }
+  /* computer e schermi larghi: finestra centrata invece del pannello dal basso */
+  @media (min-width: 700px) and (min-height: 500px) {
+    .sheet { align-items: center; padding: 24px; }
+    .sheet-p { max-width: 560px; max-height: min(80vh, 760px); border-radius: 18px; padding-bottom: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  }
   .sheet-h { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; justify-content: space-between; align-items: center; padding: 14px 0 10px; font-size: 17px; }
   .sheet-x { background: var(--card2); color: var(--text); border: 1px solid var(--line); width: 36px; height: 36px; padding: 0; border-radius: 10px; }
   .btn-main.wide { width: 100%; margin-bottom: 10px; }
