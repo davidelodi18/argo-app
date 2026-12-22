@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-22.2';</script>
+<script>window.APP_BUILD='2026-12-22.3';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -211,6 +211,30 @@
   .seg button { background: var(--card2); color: var(--text); border: 1px solid var(--line); padding: 10px 6px; font-size: 13px; border-radius: 10px; }
   .seg button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
   @media (max-width: 380px) { .hsub { display: none; } }
+  #app { position: fixed; left: 0; right: 0; top: 0; height: var(--app-h, 100dvh); display: flex; flex-direction: column;
+    max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 12px 0; overflow: hidden; }
+  #app header { margin-bottom: 10px; flex: none; }
+  #app header img { width: 38px; height: 38px; border-radius: 10px; }
+  #app header h1 { font-size: 21px; }
+  #app .hbtn { width: 40px; height: 40px; }
+  #app .chatbar { margin: 0 0 8px; flex: none; }
+  #app .thread { flex: 1; min-height: 0; max-height: none; margin: 0 -12px; padding: 6px 12px 10px; overscroll-behavior: contain; }
+  #app .hint { margin: 0; min-height: 0; padding: 0 4px; flex: none; }
+  #app .hint:empty { display: none; }
+  .composer { flex: none; display: flex; align-items: flex-end; gap: 6px; margin: 0 -12px; padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
+    background: var(--bg); border-top: 1px solid var(--line); }
+  .composer textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 140px; resize: none; padding: 9px 14px; border-radius: 20px;
+    font-size: 16px; line-height: 1.35; background: var(--card); overflow-y: auto; }
+  .cbtn2 { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 12px; background: var(--card2); color: var(--text);
+    border: 1px solid var(--line); font-size: 18px; display: grid; place-items: center; position: relative; }
+  .cbtn2.round { border-radius: 50%; }
+  .cbtn2.send { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .cbtn2.send svg { width: 20px; height: 20px; }
+  .cbtn2.rec { background: var(--danger); border-color: var(--danger); animation: pulse 1.2s infinite; }
+  .cbtn2.rep i { position: absolute; right: -4px; top: -4px; font-style: normal; font-size: 10px; font-weight: 700; min-width: 18px; height: 18px;
+    padding: 0 4px; border-radius: 9px; background: var(--muted); color: var(--bg); display: grid; place-items: center; }
+  .cbtn2.rep[aria-pressed="true"] i { background: var(--accent); color: var(--accent-ink); }
+  @media (prefers-reduced-motion: reduce) { .cbtn2.rec { animation: none; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -236,17 +260,15 @@
     <button class="newchat" id="chatNew" aria-label="Nuova chat">＋ Nuova</button>
   </div>
 
-  <section class="card">
-    <div class="thread" id="thread"></div>
-    <textarea id="req" rows="2" placeholder="Scrivi ad Argo…"></textarea>
-    <div class="row">
-      <button class="btn-icon" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
-      <button class="btn-icon" id="btnQuick" title="Richieste rapide" aria-label="Richieste rapide">⚡</button>
-      <button class="voicetog" id="repTog" aria-pressed="false" title="Chiedi ad Argo una risposta con grafici e tabelle">📊 auto</button>
-      <button class="btn-main" id="send" disabled>Invia</button>
-    </div>
-    <div class="hint" id="hint"></div>
-  </section>
+  <div class="thread" id="thread"></div>
+  <div class="hint" id="hint"></div>
+  <div class="composer">
+    <button class="cbtn2" id="btnQuick" title="Richieste rapide" aria-label="Richieste rapide">⚡</button>
+    <button class="cbtn2 rep" id="repTog" aria-pressed="false" title="Report: auto" aria-label="Report: auto">📊<i id="repBadge">A</i></button>
+    <textarea id="req" rows="1" placeholder="Scrivi ad Argo…" autocomplete="off" autocorrect="on" enterkeyhint="send"></textarea>
+    <button class="cbtn2 round" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
+    <button class="cbtn2 round send" id="send" hidden aria-label="Invia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
+  </div>
 </div>
 
 <div class="sheet" id="shChats" hidden>
@@ -515,7 +537,12 @@ function saveButtons(list) {
 function fmtDate(ts) {
   return new Date(ts).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
-function updateSend() { $("send").disabled = !$("req").value.trim() || !signedIn; }
+function updateSend() {
+  const pieno = !!$("req").value.trim();
+  $("send").hidden = !pieno; $("mic").hidden = pieno;
+  $("send").disabled = !pieno || !signedIn;
+  const t = $("req"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 140) + "px";
+}
 
 function newId() {
   const d = new Date(), p = n => String(n).padStart(2, "0");
@@ -610,7 +637,17 @@ $("mic").onclick = () => {
 };
 
 $("req").addEventListener("input", updateSend);
-$("send").onclick = send;
+$("send").onclick = () => { send(); setTimeout(() => { const b = $("thread"); b.scrollTop = b.scrollHeight; }, 60); };
+$("req").addEventListener("focus", () => setTimeout(() => { const b = $("thread"); b.scrollTop = b.scrollHeight; }, 300));
+
+// Altezza reale dello schermo (con la tastiera aperta su iPhone), così la barra resta sopra la tastiera
+function adattaAltezza() {
+  const vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
+  document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
+  if (vv) { $("app").style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : ""; }
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", adattaAltezza); visualViewport.addEventListener("scroll", adattaAltezza); }
+window.addEventListener("resize", adattaAltezza); adattaAltezza();
 
 // ───────── Risposte di Argo (Firebase, progetto hubdavide) ─────────
 const FIREBASE_CONFIG = {
@@ -1063,7 +1100,8 @@ applicaTema();
 let repMode = lsGetRaw("argo.rep") || "auto";
 function setRep(m) {
   repMode = m; try { localStorage.setItem("argo.rep", m); } catch {}
-  $("repTog").textContent = m === "si" ? "📊 sì" : m === "no" ? "📊 no" : "📊 auto";
+  $("repBadge").textContent = m === "si" ? "Sì" : m === "no" ? "No" : "A";
+  $("repTog").title = "Report: " + (m === "si" ? "sì" : m === "no" ? "no" : "auto"); $("repTog").setAttribute("aria-label", $("repTog").title);
   $("repTog").setAttribute("aria-pressed", String(m === "si"));
 }
 $("repTog").onclick = () => { setRep(repMode === "auto" ? "si" : repMode === "si" ? "no" : "auto");
