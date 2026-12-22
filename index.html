@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-22.10';</script>
+<script>window.APP_BUILD='2026-12-22.11';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -279,7 +279,7 @@
     <button class="cbtn2" id="btnFile" title="Allega foto o documenti" aria-label="Allega foto o documenti">📎</button>
     <button class="cbtn2" id="btnQuick" title="Richieste rapide" aria-label="Richieste rapide">⚡</button>
     <button class="cbtn2 rep" id="repTog" aria-pressed="false" title="Report: auto" aria-label="Report: auto">📊<i id="repBadge">A</i></button>
-    <textarea id="req" rows="1" placeholder="Scrivi ad Argo…" autocomplete="off" autocorrect="on" enterkeyhint="send"></textarea>
+    <textarea id="req" rows="1" placeholder="Scrivi ad Argo…" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" name="argo-msg" data-form-type="other" enterkeyhint="send"></textarea>
     <button class="cbtn2 round" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
     <button class="cbtn2 round send" id="send" hidden aria-label="Invia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
   </div>
@@ -751,19 +751,33 @@ $("send").onclick = () => { send(); setTimeout(() => { const b = $("thread"); b.
 $("req").addEventListener("focus", () => setTimeout(() => { const b = $("thread"); b.scrollTop = b.scrollHeight; }, 300));
 
 // Altezza reale dello schermo (con la tastiera aperta su iPhone), così la barra resta sopra la tastiera
+let altezzaPiena = 0;
+function scrivendo() { const e = document.activeElement; return !!e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(checkbox|radio|button|range|file)$/i.test(e.type))); }
 function adattaAltezza() {
   const vv = window.visualViewport, a = $("app");
-  const tastiera = vv && vv.height < window.innerHeight - 80;   // tastiera aperta su iPhone
+  if (!vv) return;
+  const h = Math.round(vv.height);
+  if (!scrivendo()) altezzaPiena = Math.max(altezzaPiena, h, window.innerHeight);
+  // tastiera aperta: si sta scrivendo e lo spazio visibile si è ridotto (non dipende da innerHeight, che su iPhone può cambiare)
+  const tastiera = scrivendo() && h < altezzaPiena - 120;
   if (tastiera) {
-    a.style.top = Math.round(vv.offsetTop) + "px"; a.style.bottom = "auto"; a.style.height = Math.round(vv.height) + "px";
+    a.style.top = Math.round(vv.offsetTop) + "px"; a.style.bottom = "auto"; a.style.height = h + "px";
   } else {
     a.style.top = ""; a.style.bottom = ""; a.style.height = "";
-    if (window.scrollY) window.scrollTo(0, 0);
+    if (!scrivendo() && window.scrollY) window.scrollTo(0, 0);
   }
 }
 if (window.visualViewport) { visualViewport.addEventListener("resize", adattaAltezza); visualViewport.addEventListener("scroll", adattaAltezza); }
 window.addEventListener("resize", adattaAltezza);
-document.addEventListener("focusout", () => setTimeout(adattaAltezza, 120));
+window.addEventListener("orientationchange", () => { altezzaPiena = 0; setTimeout(adattaAltezza, 300); });
+document.addEventListener("focusin", () => {
+  [50, 250, 500].forEach(t => setTimeout(() => {
+    adattaAltezza();
+    const e = document.activeElement;
+    if (e && e.id === "req") { const th = $("thread"); if (th) th.scrollTop = th.scrollHeight; }
+  }, t));
+});
+document.addEventListener("focusout", () => setTimeout(adattaAltezza, 150));
 window.addEventListener("pageshow", adattaAltezza);
 adattaAltezza();
 
