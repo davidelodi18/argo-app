@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-22.1';</script>
+<script>window.APP_BUILD='2026-12-22.2';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -316,6 +316,7 @@
         <input type="password" id="cfgTok" autocomplete="off" placeholder="Token GitHub" aria-label="Token GitHub di Argo">
         <button id="cfgSave">Salva</button>
       </div>
+      <button class="vbtn" id="cfgCopy" hidden style="margin-top:10px">📋 Copia token per il comando rapido</button>
       <button class="lnk2" id="cfgDel" hidden>Scollega</button>
     </details>
     </section>
@@ -629,12 +630,14 @@ const LEGACY = "precedenti";
 let chats = {}, curChat = (() => { try { return localStorage.getItem("argo.chat") || null; } catch { return null; } })();
 let apriRichiesta = new URLSearchParams(location.search).get("r");
 const chatOf = q => q.chat || LEGACY;
+const SIRI = "siri";
+const chatOrfana = r => /^siri/.test(r.id) ? SIRI : LEGACY;
 function setChat(id) { curChat = id; try { id ? localStorage.setItem("argo.chat", id) : localStorage.removeItem("argo.chat"); } catch {} renderChat.first = true; renderChat(); }
 function elencoChat() {
   const m = {}, reqById = {};
   const nuova = (id, titolo) => (m[id] = m[id] || { id, titolo, arch: false, agg: 0, n: 0, unread: 0, ultimo: "" });
   Object.entries(chats).forEach(([id, c]) => {
-    const x = nuova(id, c.titolo || (id === LEGACY ? "Chat precedenti" : "Chat"));
+    const x = nuova(id, c.titolo || (id === LEGACY ? "Chat precedenti" : id === SIRI ? "🎙️ Siri" : "Chat"));
     x.titolo = c.titolo || x.titolo; x.arch = !!c.arch; x.agg = c.agg || c.creata || 0;
   });
   requests.forEach(q => {
@@ -643,7 +646,7 @@ function elencoChat() {
     x.n++; if ((q.data || 0) >= x.agg) { x.agg = q.data || 0; x.ultimo = q.testo || ""; }
   });
   replies.forEach(r => {
-    const q = reqById[r.id], x = nuova(q ? chatOf(q) : LEGACY, "Chat precedenti");
+    const q = reqById[r.id], co = q ? chatOf(q) : chatOrfana(r), x = nuova(co, co === SIRI ? "🎙️ Siri" : "Chat precedenti");
     if (!q) x.n++;
     if ((r.data || 0) >= x.agg) { x.agg = r.data || 0; x.ultimo = (r.titolo ? r.titolo + " — " : "") + (r.testo || "").replace(/```report[\s\S]*?```/g, "").slice(0, 80); }
     if (!seen.has(r.id)) x.unread++;
@@ -654,7 +657,7 @@ function nellaChat(id) {
   const reqIds = new Set(requests.map(q => q.id));
   const qs = requests.filter(q => chatOf(q) === id);
   const ids = new Set(qs.map(q => q.id));
-  const rs = replies.filter(r => ids.has(r.id) || (id === LEGACY && !reqIds.has(r.id)));
+  const rs = replies.filter(r => ids.has(r.id) || (!reqIds.has(r.id) && chatOrfana(r) === id));
   return { qs, rs };
 }
 let seen = new Set(store.get("argo.seen", []));
@@ -805,7 +808,12 @@ function renderChat() {
   };
 
   items.forEach(it => {
-    if (it.k === "r") { argoBubble(it.r); return; }
+    if (it.k === "r") {
+      if (it.r.domanda) {
+        const me = document.createElement("div"); me.className = "bub me"; me.textContent = "🎙️ " + it.r.domanda; box.append(me);
+      }
+      argoBubble(it.r); return;
+    }
     const q = it.q;
     const me = document.createElement("div"); me.className = "bub me"; me.textContent = q.testo;
     box.append(me);
@@ -1123,6 +1131,10 @@ $("cfgSave").onclick = async () => {
     $("cfgTok").value = ""; $("cfgBox").open = false; toast("Argo collegato ✓");
   } catch { toast("Controllo non riuscito: verifica la connessione"); }
 };
+$("cfgCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText("Bearer " + ghToken); toast("Copiato: incollalo nel comando rapido (campo Authorization)"); }
+  catch { toast("Non riesco a copiare: riprova"); }
+};
 $("cfgDel").onclick = () => { if (confirm("Scollegare Argo da GitHub?")) db.ref("argo/config/github").remove(); };
 $("gOut").onclick = () => { unlocked = false; firebase.auth().signOut(); };
 
@@ -1164,7 +1176,7 @@ try {
     cfgRef.on("value", snap => {
       ghToken = snap.val() || null;
       $("cfgState").textContent = ghToken ? "collegato ✓" : "non collegato";
-      $("cfgDel").hidden = !ghToken;
+      $("cfgDel").hidden = !ghToken; $("cfgCopy").hidden = !ghToken;
     });
     reqRef = db.ref("argo/richieste").orderByChild("data").limitToLast(400);
     reqRef.on("value", snap => {
