@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.2';</script>
+<script>window.APP_BUILD='2026-12-23.3';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -744,7 +744,7 @@ async function send() {
 // Dettatura vocale (gratuita, dal browser)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, baseText = "", vuoleAscoltare = false, timerSilenzio = null;
-const SILENZIO_MS = 20000;   // si ferma da solo dopo 20 secondi senza parlare
+const SILENZIO_MS = 10000;   // si ferma da solo dopo 10 secondi senza parlare
 function fermaDettatura() {
   vuoleAscoltare = false; clearTimeout(timerSilenzio);
   try { rec && rec.stop(); } catch {}
