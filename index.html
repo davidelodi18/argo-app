@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-22.5';</script>
+<script>window.APP_BUILD='2026-12-22.6';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -437,6 +437,7 @@ const QUICK = [
   ]},
   { g: "📧 Posta", items: [
     { label: "📧 Mail importanti", text: "Leggi le mail non lette degli ultimi 3 giorni e dimmi solo quelle importanti: mittente, di cosa si tratta e cosa devo fare, con eventuali scadenze. Ignora newsletter e pubblicità." },
+    { label: "📧 Mail Pro Loco", text: "Leggi la posta della Pro Loco (casella 2) degli ultimi 7 giorni: dimmi solo le mail importanti, chi scrive, cosa chiede e cosa devo fare, con eventuali scadenze. Ignora newsletter e pubblicità." },
     { label: "🧾 Fatture e pagamenti", text: "Cerca nella posta degli ultimi 30 giorni fatture, ricevute, bollette e richieste di pagamento: elenco con importo, scadenza e se risultano già pagate." },
     { label: "✍️ Rispondi a una mail", text: "Aiutami a rispondere a una mail: trova la mail di [MITTENTE/ARGOMENTO], riassumila e scrivimi una bozza di risposta. Non inviarla." }
   ]},
