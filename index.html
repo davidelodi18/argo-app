@@ -12,7 +12,8 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<script>window.APP_BUILD='2026-12-21.14';</script>
+<script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
+<script>window.APP_BUILD='2026-12-22.1';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -20,7 +21,12 @@
   :root {
     --bg: #fbf7f2; --card: #ffffff; --card2: #f6f1ea; --line: #e7ddd1;
     --text: #1f2430; --muted: #5b6475; --accent: #0369a1; --accent-ink: #ffffff;
-    --danger: #dc2626;
+    --danger: #dc2626; --inv: #1f2430; --inv-ink: #ffffff; --ok: #15803d; --ko: #b91c1c; color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1116; --card: #161b22; --card2: #1e252f; --line: #2b333e;
+    --text: #e6e9ef; --muted: #9aa4b2; --accent: #3b9ae1; --accent-ink: #ffffff;
+    --danger: #f87171; --inv: #e6e9ef; --inv-ink: #0e1116; --ok: #4ade80; --ko: #f87171; color-scheme: dark;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -116,21 +122,21 @@
   .gate select { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; font: inherit; font-size: 13px; }
   .gate .err { min-height: 18px; }
   .upd { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 55; max-width: 616px; margin: 0 auto;
-    background: var(--text); color: #fff; border-radius: 14px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px;
+    background: var(--inv); color: var(--inv-ink); border-radius: 14px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px;
     box-shadow: 0 8px 24px rgba(0,0,0,.18); }
   .upd span { flex: 1; font-size: 14px; }
   .upd button { background: var(--accent); color: #fff; padding: 9px 14px; font-weight: 700; font-size: 14px; }
-  .upd .x { background: transparent; color: #fff; padding: 9px; }
+  .upd .x { background: transparent; color: var(--inv-ink); padding: 9px; }
   .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 76px); z-index: 60;
-    background: var(--text); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90vw; text-align: center; }
+    background: var(--inv); color: var(--inv-ink); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90vw; text-align: center; }
   .ver { color: var(--muted); font-size: 11px; text-align: center; margin-top: 6px; }
-  .thread { display: flex; flex-direction: column; gap: 10px; max-height: 58vh; overflow-y: auto; margin: 0 -4px 12px; padding: 2px 4px; }
+  .thread { display: flex; flex-direction: column; gap: 10px; min-height: 180px; max-height: max(300px, calc(100dvh - 330px)); overflow-y: auto; margin: 0 -4px 12px; padding: 2px 4px; }
   .bub { max-width: 86%; padding: 10px 12px; border-radius: 16px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
   .bub.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 6px; }
   .bub.argo { align-self: flex-start; background: var(--card2); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
   .bub.argo.new { border-color: var(--accent); }
   .bub b.t { display: block; margin-bottom: 4px; }
-  .bub code { background: rgba(0,0,0,.06); padding: 0 4px; border-radius: 4px; font-size: 13px; }
+  .bub code { background: rgba(127,127,127,.16); padding: 0 4px; border-radius: 4px; font-size: 13px; }
   .meta2 { font-size: 11px; color: var(--muted); margin-top: -4px; }
   .meta2.me { align-self: flex-end; }
   .meta2 a, .meta2 button { color: var(--accent); background: none; padding: 0; font-size: 11px; text-decoration: underline; margin-left: 6px; }
@@ -159,7 +165,7 @@
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
   .kpi { background: var(--card2); border-radius: 10px; padding: 8px 10px; }
   .kl { font-size: 11px; color: var(--muted); } .kv { font-size: 19px; font-weight: 700; margin-top: 2px; }
-  .kd { font-size: 12px; color: var(--muted); } .kd.ok { color: #15803d; } .kd.ko { color: #b91c1c; }
+  .kd { font-size: 12px; color: var(--muted); } .kd.ok { color: var(--ok); } .kd.ko { color: var(--ko); }
   .bar { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; margin: 5px 0; }
   .bl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bt { background: var(--card2); border-radius: 6px; height: 12px; overflow: hidden; }
@@ -176,6 +182,35 @@
   .vrow select, .vrow input[type=range] { width: 100%; }
   .vrow select { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px; font: inherit; }
   .vbtn { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 13px; }
+  .chatbar { display: flex; gap: 8px; margin: -4px 0 12px; }
+  .chatsel { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); color: var(--text); text-align: left; padding: 10px 12px; }
+  .cs-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; }
+  .cs-a { color: var(--muted); font-size: 12px; }
+  .newchat { background: var(--card); border: 1px solid var(--line); color: var(--accent); font-weight: 700; padding: 10px 12px; white-space: nowrap; }
+  .sheet { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.4); }
+  .sheet-p { position: relative; width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg);
+    border-radius: 20px 20px 0 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 20px); box-shadow: 0 -8px 30px rgba(0,0,0,.2); }
+  .sheet-h { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; justify-content: space-between; align-items: center; padding: 14px 0 10px; font-size: 17px; }
+  .sheet-x { background: var(--card2); color: var(--text); border: 1px solid var(--line); width: 36px; height: 36px; padding: 0; border-radius: 10px; }
+  .btn-main.wide { width: 100%; margin-bottom: 10px; }
+  .search { width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; outline: none; margin-bottom: 6px; }
+  .crow { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .cmain { flex: 1; min-width: 0; background: none; color: var(--text); text-align: left; padding: 9px 4px; display: grid; gap: 2px; border-radius: 10px; }
+  .crow.on .cmain { background: var(--card2); }
+  .ct { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow.on .ct { color: var(--accent); }
+  .cm { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cbtn { background: var(--card2); border: 1px solid var(--line); color: var(--text); padding: 8px 10px; font-size: 14px; border-radius: 10px; min-width: 40px; }
+  .qtabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 4px; scrollbar-width: none; }
+  .qtabs::-webkit-scrollbar { display: none; }
+  .qtab { white-space: nowrap; background: var(--card2); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 8px 12px; font-size: 14px; }
+  .qtab[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  #chips .chip { font-size: 15px; padding: 10px 14px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seg button { background: var(--card2); color: var(--text); border: 1px solid var(--line); padding: 10px 6px; font-size: 13px; border-radius: 10px; }
+  .seg button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  @media (max-width: 380px) { .hsub { display: none; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -186,66 +221,94 @@
       <img src="icon-180.png?v=2" alt="">
       <div>
         <h1>Argo</h1>
-        <p>Il tuo assistente e i suoi agenti</p>
+        <p class="hsub">Il tuo assistente e i suoi agenti</p>
       </div>
     </div>
     <div class="hbtns">
+      <button class="hbtn" id="btnSet" aria-label="Impostazioni" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <button class="hbtn" id="btnUpd" aria-label="Aggiorna app" title="Aggiorna app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></button>
       <button class="hbtn" id="btnLock" aria-label="Blocca app" title="Blocca app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
     </div>
   </header>
 
+  <div class="chatbar">
+    <button class="chatsel" id="chatSel" aria-label="Le tue chat"><span class="cs-i">💬</span><span class="cs-t" id="chatTitle">Nuova chat</span><span id="chatCount"></span><span class="cs-a">▾</span></button>
+    <button class="newchat" id="chatNew" aria-label="Nuova chat">＋ Nuova</button>
+  </div>
+
   <section class="card">
-    <div class="chathead">
-      <p class="label" style="margin:0">Chat con Argo <span id="newCount"></span></p>
-      <button class="voicetog" id="autoVoice" aria-pressed="false">🔈 Lettura automatica: no</button>
-    </div>
     <div class="thread" id="thread"></div>
     <textarea id="req" rows="2" placeholder="Scrivi ad Argo…"></textarea>
     <div class="row">
       <button class="btn-icon" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
-      <button class="voicetog" id="repTog" aria-pressed="false" title="Chiedi ad Argo una risposta con grafici e tabelle">📊 Report: auto</button>
+      <button class="btn-icon" id="btnQuick" title="Richieste rapide" aria-label="Richieste rapide">⚡</button>
+      <button class="voicetog" id="repTog" aria-pressed="false" title="Chiedi ad Argo una risposta con grafici e tabelle">📊 auto</button>
       <button class="btn-main" id="send" disabled>Invia</button>
     </div>
     <div class="hint" id="hint"></div>
   </section>
+</div>
 
-  <section class="card">
-    <p class="label">Richieste rapide</p>
+<div class="sheet" id="shChats" hidden>
+  <div class="sheet-bg" data-close></div>
+  <div class="sheet-p" role="dialog" aria-label="Le tue chat">
+    <div class="sheet-h"><b>Le tue chat</b><button class="sheet-x" data-close aria-label="Chiudi">✕</button></div>
+    <button class="btn-main wide" id="chatNew2">＋ Nuova chat</button>
+    <input class="search" id="chatSearch" type="search" placeholder="Cerca nelle chat" aria-label="Cerca nelle chat">
+    <div id="chatList"></div>
+    <button class="lnk2" id="archTog"></button>
+    <div id="archList" hidden></div>
+  </div>
+</div>
+
+<div class="sheet" id="shQuick" hidden>
+  <div class="sheet-bg" data-close></div>
+  <div class="sheet-p" role="dialog" aria-label="Richieste rapide">
+    <div class="sheet-h"><b>Richieste rapide</b><button class="sheet-x" data-close aria-label="Chiudi">✕</button></div>
+    <div class="qtabs" id="qTabs"></div>
     <div id="chips"></div>
     <div id="btnForm" hidden class="btnform">
       <input id="btnLabel" maxlength="30" placeholder="Nome del pulsante (es. 🏋️ Allenamento)" aria-label="Nome del pulsante">
       <textarea id="btnText" rows="3" placeholder="Cosa deve fare Argo quando lo premi" aria-label="Richiesta del pulsante"></textarea>
       <div class="row"><button class="btn-main" id="btnSave">Salva pulsante</button><button class="btn-icon" id="btnCancel" aria-label="Annulla">✕</button></div>
     </div>
-  </section>
+  </div>
+</div>
 
-  <section class="card">
-    <details id="repoBox">
-      <summary><span class="label">App su cui lavorare</span><span class="count" id="repoCount"></span></summary>
-      <div class="repos" id="repos"></div>
-    </details>
-  </section>
-
-  <section class="card">
+<div class="sheet" id="shSet" hidden>
+  <div class="sheet-bg" data-close></div>
+  <div class="sheet-p" role="dialog" aria-label="Impostazioni">
+    <div class="sheet-h"><b>Impostazioni</b><button class="sheet-x" data-close aria-label="Chiudi">✕</button></div>
+    <section class="card">
+      <p class="label">Aspetto</p>
+      <div class="seg" id="themeSeg">
+        <button data-t="auto">🌗 Automatico</button><button data-t="chiaro">☀️ Chiaro</button><button data-t="scuro">🌙 Notte</button>
+      </div>
+      <div class="vrow" style="grid-template-columns:1fr"><button class="voicetog" id="autoVoice" aria-pressed="false">🔈 Lettura automatica: no</button></div>
+    </section>
+    <section class="card">
     <details id="notifBox">
       <summary><span class="label">Notifiche</span><span class="count" id="nStato"></span></summary>
       <p class="hint" style="margin:8px 0">Ti arriva una notifica quando Argo ha finito una risposta (📊 se contiene un report).</p>
       <div class="vrow" style="grid-template-columns:1fr 1fr"><button class="vbtn" id="nAttiva">🔔 Attiva su questo dispositivo</button><button class="vbtn" id="nProva">Manda una prova</button></div>
       <p class="hint" id="nIos" hidden style="margin:8px 0 0">Su iPhone le notifiche funzionano solo dall'app sulla schermata Home: Safari › Condividi › Aggiungi alla schermata Home, poi apri Argo da lì.</p>
     </details>
-  </section>
-
-  <section class="card">
+    </section>
+    <section class="card">
     <details id="voiceBox">
       <summary><span class="label">Voce di Argo</span><span class="count" id="vNome"></span></summary>
       <div class="vrow"><select id="vSel" aria-label="Voce"></select><button class="vbtn" id="vProva">▶ Prova</button></div>
       <div class="vrow"><input type="range" id="vVel" min="0.7" max="1.4" step="0.05" aria-label="Velocità"><span class="count" id="vVelL"></span></div>
       <p class="hint" style="margin:8px 0 0">Su iPhone puoi scaricare voci migliori (★): Impostazioni › Accessibilità › Contenuto letto ad alta voce › Voci › Italiano.</p>
     </details>
-  </section>
-
-  <section class="card">
+    </section>
+    <section class="card">
+    <details id="repoBox">
+      <summary><span class="label">App su cui lavorare</span><span class="count" id="repoCount"></span></summary>
+      <div class="repos" id="repos"></div>
+    </details>
+    </section>
+    <section class="card">
     <details id="cfgBox">
       <summary><span class="label">Collega Argo</span><span class="count" id="cfgState">non collegato</span></summary>
       <p class="hint" style="margin:0 0 10px">Incolla il token GitHub di Argo (permesso Actions sulla repo argo). Resta salvato nel tuo database, visibile solo con il tuo account.</p>
@@ -255,17 +318,17 @@
       </div>
       <button class="lnk2" id="cfgDel" hidden>Scollega</button>
     </details>
-  </section>
-
-  <section class="card">
-    <p class="label">Collegamenti</p>
-    <div class="chips">
-      <a class="chip" href="https://davidelodi18.github.io/personalhub/">🏠 Hub personale</a>
-      <a class="chip" href="https://torneodelpretefavreg.github.io/hub/">📦 Hub TDP</a>
-      <a class="chip" href="https://claude.ai/code" target="_blank" rel="noopener">⌨️ Sessioni di Code</a>
-    </div>
-  </section>
-  <p class="ver" id="ver"></p>
+    </section>
+    <section class="card">
+      <p class="label">Collegamenti</p>
+      <div class="chips">
+        <a class="chip" href="https://davidelodi18.github.io/personalhub/">🏠 Hub personale</a>
+        <a class="chip" href="https://torneodelpretefavreg.github.io/hub/">📦 Hub TDP</a>
+        <a class="chip" href="https://claude.ai/code" target="_blank" rel="noopener">⌨️ Sessioni di Code</a>
+      </div>
+    </section>
+    <p class="ver" id="ver"></p>
+  </div>
 </div>
 
 <div class="gate" id="gate">
@@ -404,38 +467,44 @@ function renderRepos() {
 function saveRepos() { store.set("argo.repos", [...selected]); }
 
 function useChip(text) {
+  chiudiSheet();
   $("req").value = text; updateSend();
-  $("req").focus(); $("req").scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => { $("req").focus(); $("req").scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
 }
+let qTab = lsGetRaw("argo.qtab") || "☀️ Giornata";
 function renderChips() {
-  const box = $("chips");
-  box.innerHTML = "";
-  const gruppo = (titolo, items, custom) => {
-    const g = document.createElement("div"); g.className = "cgroup";
-    const h = document.createElement("div"); h.className = "cglabel"; h.textContent = titolo; g.append(h);
-    const row = document.createElement("div"); row.className = "chips";
-    items.forEach((q, i) => {
-      const b = document.createElement("button");
-      b.className = "chip"; b.textContent = q.label;
-      b.onclick = () => useChip(q.text);
-      row.append(b);
-      if (custom) {
-        const x = document.createElement("button");
-        x.className = "chipx"; x.textContent = "✕"; x.setAttribute("aria-label", "Elimina pulsante " + q.label);
-        x.onclick = () => { if (confirm("Eliminare il pulsante \"" + q.label + "\"?")) saveButtons(myButtons.filter((_, j) => j !== i)); };
-        row.append(x);
-      }
-    });
-    if (custom) {
-      const add = document.createElement("button");
-      add.className = "chip add"; add.textContent = "＋ Nuovo pulsante";
-      add.onclick = () => { $("btnForm").hidden = !$("btnForm").hidden; if (!$("btnForm").hidden) $("btnLabel").focus(); };
-      row.append(add);
+  const gruppi = [{ g: "⭐ I tuoi", items: myButtons, custom: true }, ...QUICK];
+  if (!gruppi.some(x => x.g === qTab)) qTab = gruppi[1].g;
+  const tabs = $("qTabs"); tabs.innerHTML = "";
+  gruppi.forEach(gr => {
+    const t = document.createElement("button");
+    t.className = "qtab"; t.textContent = gr.g + (gr.custom && gr.items.length ? " " + gr.items.length : "");
+    t.setAttribute("aria-pressed", String(gr.g === qTab));
+    t.onclick = () => { qTab = gr.g; try { localStorage.setItem("argo.qtab", qTab); } catch {} renderChips(); };
+    tabs.append(t);
+  });
+  const gr = gruppi.find(x => x.g === qTab);
+  const box = $("chips"); box.innerHTML = "";
+  const row = document.createElement("div"); row.className = "chips";
+  gr.items.forEach((q, i) => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = q.label;
+    b.onclick = () => useChip(q.text);
+    row.append(b);
+    if (gr.custom) {
+      const x = document.createElement("button");
+      x.className = "chipx"; x.textContent = "✕"; x.setAttribute("aria-label", "Elimina pulsante " + q.label);
+      x.onclick = () => { if (confirm("Eliminare il pulsante \"" + q.label + "\"?")) saveButtons(myButtons.filter((_, j) => j !== i)); };
+      row.append(x);
     }
-    g.append(row); box.append(g);
-  };
-  gruppo("⭐ I tuoi pulsanti", myButtons, true);
-  QUICK.forEach(gr => gruppo(gr.g, gr.items, false));
+  });
+  if (gr.custom) {
+    const add = document.createElement("button");
+    add.className = "chip add"; add.textContent = "＋ Nuovo pulsante";
+    add.onclick = () => { $("btnForm").hidden = !$("btnForm").hidden; if (!$("btnForm").hidden) $("btnLabel").focus(); };
+    row.append(add);
+  } else $("btnForm").hidden = true;
+  box.append(row);
 }
 function saveButtons(list) {
   myButtons = list; renderChips();
@@ -466,7 +535,7 @@ function codeUrl(id, text, repos) {
 
 function contesto() {
   const items = [];
-  requests.slice(-4).forEach(q => {
+  requests.filter(q => curChat && chatOf(q) === curChat).slice(-4).forEach(q => {
     items.push("- Davide: " + q.testo.slice(0, 500));
     const r = replies.find(x => x.id === q.id);
     if (r) items.push("- Argo: " + (r.testo || "").slice(0, 700));
@@ -481,7 +550,15 @@ async function send() {
   const prima = contesto();
   $("req").value = ""; updateSend();
   const node = db.ref("argo/richieste/" + id);
-  try { await node.set({ testo: text, data: Date.now(), repos, modo: ghToken ? "auto" : "code" }); }
+  const ora = Date.now();
+  try {
+    if (!curChat) {
+      const cid = "c" + ora.toString(36) + Math.random().toString(36).slice(2, 6);
+      await db.ref("argo/chat/" + cid).set({ titolo: text.replace(/\s+/g, " ").slice(0, 48), creata: ora, agg: ora });
+      setChat(cid);
+    } else db.ref("argo/chat/" + curChat).update({ agg: ora, arch: false });
+    await node.set({ testo: text, data: ora, repos, modo: ghToken ? "auto" : "code", chat: curChat });
+  }
   catch { toast("Non riesco a salvare il messaggio: controlla la connessione"); $("req").value = text; updateSend(); return; }
   if (!ghToken) { window.location.href = codeUrl(id, text, repos); return; }
   const repNota = repMode === "si" ? "\n\nDavide vuole la risposta CON un report visivo (rispondi.py --report)."
@@ -547,6 +624,39 @@ const FIREBASE_CONFIG = {
 const AUTH_EMAIL = "futsalfabbrico@gmail.com";
 
 let replies = [], requests = [], signedIn = false;
+// Chat separate (come l'app Claude): argo/chat/<id> = { titolo, creata, agg, arch }
+const LEGACY = "precedenti";
+let chats = {}, curChat = (() => { try { return localStorage.getItem("argo.chat") || null; } catch { return null; } })();
+let apriRichiesta = new URLSearchParams(location.search).get("r");
+const chatOf = q => q.chat || LEGACY;
+function setChat(id) { curChat = id; try { id ? localStorage.setItem("argo.chat", id) : localStorage.removeItem("argo.chat"); } catch {} renderChat.first = true; renderChat(); }
+function elencoChat() {
+  const m = {}, reqById = {};
+  const nuova = (id, titolo) => (m[id] = m[id] || { id, titolo, arch: false, agg: 0, n: 0, unread: 0, ultimo: "" });
+  Object.entries(chats).forEach(([id, c]) => {
+    const x = nuova(id, c.titolo || (id === LEGACY ? "Chat precedenti" : "Chat"));
+    x.titolo = c.titolo || x.titolo; x.arch = !!c.arch; x.agg = c.agg || c.creata || 0;
+  });
+  requests.forEach(q => {
+    reqById[q.id] = q;
+    const x = nuova(chatOf(q), chatOf(q) === LEGACY ? "Chat precedenti" : (q.testo || "Chat").slice(0, 48));
+    x.n++; if ((q.data || 0) >= x.agg) { x.agg = q.data || 0; x.ultimo = q.testo || ""; }
+  });
+  replies.forEach(r => {
+    const q = reqById[r.id], x = nuova(q ? chatOf(q) : LEGACY, "Chat precedenti");
+    if (!q) x.n++;
+    if ((r.data || 0) >= x.agg) { x.agg = r.data || 0; x.ultimo = (r.titolo ? r.titolo + " — " : "") + (r.testo || "").replace(/```report[\s\S]*?```/g, "").slice(0, 80); }
+    if (!seen.has(r.id)) x.unread++;
+  });
+  return Object.values(m).filter(x => x.n || chats[x.id]).sort((a, b) => b.agg - a.agg);
+}
+function nellaChat(id) {
+  const reqIds = new Set(requests.map(q => q.id));
+  const qs = requests.filter(q => chatOf(q) === id);
+  const ids = new Set(qs.map(q => q.id));
+  const rs = replies.filter(r => ids.has(r.id) || (id === LEGACY && !reqIds.has(r.id)));
+  return { qs, rs };
+}
 let seen = new Set(store.get("argo.seen", []));
 let db = null, ref = null, reqRef = null, cfgRef = null;
 
@@ -662,15 +772,20 @@ function renderChat() {
   const box = $("thread");
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   box.innerHTML = "";
-  if (!signedIn) { $("newCount").innerHTML = ""; return; }
-  const ids = new Set(requests.map(q => q.id));
+  if (!signedIn) { $("chatCount").innerHTML = ""; return; }
+  const lista = elencoChat();
+  const info = lista.find(c => c.id === curChat);
+  $("chatTitle").textContent = curChat ? (info ? info.titolo : "Chat") : "Nuova chat";
+  const altre = lista.filter(c => c.id !== curChat && !c.arch).reduce((t, c) => t + c.unread, 0);
+  $("chatCount").innerHTML = altre ? `<span class="badge">${altre}</span>` : "";
+  const { qs, rs } = curChat ? nellaChat(curChat) : { qs: [], rs: [] };
+  const ids = new Set(qs.map(q => q.id));
   const items = [
-    ...requests.map(q => ({ k: "q", t: q.data || 0, q })),
-    ...replies.filter(r => !ids.has(r.id)).map(r => ({ k: "r", t: r.data || 0, r }))
+    ...qs.map(q => ({ k: "q", t: q.data || 0, q })),
+    ...rs.filter(r => !ids.has(r.id)).map(r => ({ k: "r", t: r.data || 0, r }))
   ].sort((x, y) => x.t - y.t);
-  if (!items.length) box.innerHTML = '<div class="empty">Scrivi qui sotto: Argo ti risponde in questa chat.</div>';
-  const unread = replies.filter(r => !seen.has(r.id)).length;
-  $("newCount").innerHTML = unread ? `<span class="badge">${unread} nuov${unread === 1 ? "a" : "e"}</span>` : "";
+  if (!items.length) box.innerHTML = '<div class="empty">' + (curChat ? "Chat vuota." : "Nuova chat: scrivi qui sotto, oppure premi ⚡ per le richieste rapide. Le chat precedenti sono in 💬.") + '</div>';
+  const unread = rs.filter(r => !seen.has(r.id)).length;
 
   const argoBubble = r => {
     const el = document.createElement("div");
@@ -697,7 +812,7 @@ function renderChat() {
     const mm = document.createElement("div"); mm.className = "meta2 me";
     mm.textContent = fmtDate(q.data) + (q.repos && q.repos.length ? " · " + q.repos.join(", ") : "");
     box.append(mm);
-    const r = replies.find(x => x.id === q.id);
+    const r = rs.find(x => x.id === q.id);
     if (r) { argoBubble(r); return; }
     if (q.errore) {
       const e = document.createElement("div"); e.className = "errb";
@@ -713,8 +828,9 @@ function renderChat() {
   if (nearBottom || renderChat.first !== false) box.scrollTop = box.scrollHeight;
   renderChat.first = false;
   if (unlocked && document.visibilityState === "visible" && unread) {
-    replies.forEach(r => seen.add(r.id)); store.set("argo.seen", [...seen]);
+    rs.forEach(r => seen.add(r.id)); store.set("argo.seen", [...seen]);
   }
+  if (!$("shChats").hidden) renderChatList();
 }
 
 // ───────── Accesso: account (password) + PIN / Face ID, come le altre app ─────────
@@ -861,11 +977,85 @@ $("gBio").onclick = () => bioUnlock(false);
 
 $("btnLock").onclick = () => relock();
 
+// ───────── Pannelli (chat, richieste rapide, impostazioni) ─────────
+function apriSheet(id) { chiudiSheet(); $(id).hidden = false; document.body.style.overflow = "hidden"; }
+function chiudiSheet() { document.querySelectorAll(".sheet").forEach(x => { x.hidden = true; }); document.body.style.overflow = ""; }
+document.querySelectorAll(".sheet [data-close]").forEach(x => { x.onclick = chiudiSheet; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") chiudiSheet(); });
+$("btnQuick").onclick = () => { renderChips(); apriSheet("shQuick"); };
+$("btnSet").onclick = () => { statoNotifiche(); apriSheet("shSet"); };
+$("chatSel").onclick = () => { $("chatSearch").value = ""; renderChatList(); apriSheet("shChats"); };
+const nuovaChat = () => { setChat(null); chiudiSheet(); $("req").focus(); };
+$("chatNew").onclick = nuovaChat; $("chatNew2").onclick = nuovaChat;
+$("chatSearch").oninput = () => renderChatList();
+let vediArch = false;
+$("archTog").onclick = () => { vediArch = !vediArch; renderChatList(); };
+
+function quando(t) {
+  if (!t) return "";
+  const d = new Date(t), oggi = new Date();
+  if (d.toDateString() === oggi.toDateString()) return d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const ieri = new Date(oggi); ieri.setDate(oggi.getDate() - 1);
+  if (d.toDateString() === ieri.toDateString()) return "ieri";
+  return d.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+}
+function renderChatList() {
+  const q = $("chatSearch").value.trim().toLowerCase();
+  const tutte = elencoChat().filter(c => !q || c.titolo.toLowerCase().includes(q)
+    || nellaChat(c.id).qs.some(x => (x.testo || "").toLowerCase().includes(q))
+    || nellaChat(c.id).rs.some(x => ((x.titolo || "") + (x.testo || "")).toLowerCase().includes(q)));
+  const att = tutte.filter(c => !c.arch), arc = tutte.filter(c => c.arch);
+  const riga = (c, archiviata) => {
+    const d = document.createElement("div"); d.className = "crow" + (c.id === curChat ? " on" : "");
+    const m = document.createElement("button"); m.className = "cmain";
+    m.innerHTML = `<span class="ct">${esc(c.titolo)}${c.unread ? ` <span class="badge">${c.unread}</span>` : ""}</span><span class="cm">${esc(quando(c.agg))} · ${esc(c.ultimo.replace(/\s+/g, " ").slice(0, 70))}</span>`;
+    m.onclick = () => { setChat(c.id); chiudiSheet(); };
+    d.append(m);
+    const btn = (txt, label, fn) => { const b = document.createElement("button"); b.className = "cbtn"; b.textContent = txt; b.title = label; b.setAttribute("aria-label", label + ": " + c.titolo); b.onclick = fn; d.append(b); };
+    if (!archiviata) {
+      btn("✏️", "Rinomina", () => { const t = prompt("Nome della chat", c.titolo); if (t && t.trim()) db.ref("argo/chat/" + c.id).update({ titolo: t.trim().slice(0, 60) }); });
+      btn("🗄️", "Archivia", () => { db.ref("argo/chat/" + c.id).update({ arch: true, titolo: c.titolo }); if (curChat === c.id) setChat(null); toast("Chat archiviata: la trovi in Archiviate"); });
+    } else {
+      btn("↩︎", "Ripristina", () => { db.ref("argo/chat/" + c.id).update({ arch: false, titolo: c.titolo }); toast("Chat ripristinata"); });
+      btn("🗑️", "Elimina", () => {
+        if (!confirm("Eliminare definitivamente la chat \"" + c.titolo + "\" con tutti i suoi messaggi?")) return;
+        const { qs, rs } = nellaChat(c.id), upd = {};
+        qs.forEach(x => { upd["richieste/" + x.id] = null; upd["risposte/" + x.id] = null; });
+        rs.forEach(x => { upd["risposte/" + x.id] = null; });
+        upd["chat/" + c.id] = null;
+        db.ref("argo").update(upd).then(() => toast("Chat eliminata"));
+        if (curChat === c.id) setChat(null);
+      });
+    }
+    return d;
+  };
+  const L = $("chatList"); L.innerHTML = "";
+  if (!att.length) L.innerHTML = `<div class="empty" style="padding:10px 0">${q ? "Nessuna chat trovata." : "Nessuna chat aperta."}</div>`;
+  att.forEach(c => L.append(riga(c, false)));
+  $("archTog").textContent = arc.length ? (vediArch ? "▾ Nascondi archiviate" : `▸ Archiviate (${arc.length})`) : "";
+  $("archTog").hidden = !arc.length;
+  const A = $("archList"); A.innerHTML = ""; A.hidden = !vediArch || !arc.length;
+  arc.forEach(c => A.append(riga(c, true)));
+}
+
+// ───────── Tema: automatico / chiaro / notte ─────────
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+function applicaTema() {
+  const t = lsGetRaw("argo.theme") || "auto";
+  const scuro = t === "scuro" || (t === "auto" && mq.matches);
+  document.documentElement.setAttribute("data-theme", scuro ? "dark" : "light");
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", scuro ? "#0e1116" : "#fbf7f2");
+  document.querySelectorAll("#themeSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.t === t)));
+}
+document.querySelectorAll("#themeSeg button").forEach(b => { b.onclick = () => { try { localStorage.setItem("argo.theme", b.dataset.t); } catch {} applicaTema(); }; });
+if (mq.addEventListener) mq.addEventListener("change", applicaTema);
+applicaTema();
+
 // ───────── Report: auto (decide Argo) → sì (sempre) → no (solo testo) ─────────
 let repMode = lsGetRaw("argo.rep") || "auto";
 function setRep(m) {
   repMode = m; try { localStorage.setItem("argo.rep", m); } catch {}
-  $("repTog").textContent = m === "si" ? "📊 Report: sì" : m === "no" ? "📊 Report: no" : "📊 Report: auto";
+  $("repTog").textContent = m === "si" ? "📊 sì" : m === "no" ? "📊 no" : "📊 auto";
   $("repTog").setAttribute("aria-pressed", String(m === "si"));
 }
 $("repTog").onclick = () => { setRep(repMode === "auto" ? "si" : repMode === "si" ? "no" : "auto");
@@ -945,7 +1135,7 @@ try {
     if (lockRef) { lockRef.off(); lockRef = null; }
     updateSend();
     if (reqRef) { reqRef.off(); reqRef = null; }
-    if (!user) { lock = undefined; replies = []; requests = []; renderChat(); unlocked = false; gate("gLogin", "Accedi con la password dell'hub"); return; }
+    if (!user) { lock = undefined; replies = []; requests = []; chats = {}; renderChat(); unlocked = false; gate("gLogin", "Accedi con la password dell'hub"); return; }
     // Lucchetto (PIN + dispositivi Face ID) in argo/lock
     lockRef = db.ref("argo/lock");
     lockRef.on("value", snap => {
@@ -958,7 +1148,7 @@ try {
       }
     }, () => { lock = null; if (!unlocked) showLockView(); });
     // Risposte
-    ref = db.ref("argo/risposte").orderByChild("data").limitToLast(40);
+    ref = db.ref("argo/risposte").orderByChild("data").limitToLast(400);
     ref.on("value", snap => {
       const list = [];
       snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
@@ -976,13 +1166,19 @@ try {
       $("cfgState").textContent = ghToken ? "collegato ✓" : "non collegato";
       $("cfgDel").hidden = !ghToken;
     });
-    reqRef = db.ref("argo/richieste").orderByChild("data").limitToLast(40);
+    reqRef = db.ref("argo/richieste").orderByChild("data").limitToLast(400);
     reqRef.on("value", snap => {
       const list = [];
       snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
       requests = list;
+      if (apriRichiesta) {
+        const q = list.find(x => x.id === apriRichiesta);
+        if (q) { curChat = chatOf(q); try { localStorage.setItem("argo.chat", curChat); } catch {} renderChat.first = true; }
+        apriRichiesta = null; window.history.replaceState(null, "", location.pathname);
+      }
       renderChat();
     });
+    db.ref("argo/chat").on("value", snap => { chats = snap.val() || {}; renderChat(); });
   });
 } catch (e) {
   gate(null, "Firebase non disponibile: controlla la connessione e riprova.");
