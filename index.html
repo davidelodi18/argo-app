@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-22.3';</script>
+<script>window.APP_BUILD='2026-12-22.4';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -425,9 +425,15 @@ const REPOS = [
 
 const QUICK = [
   { g: "☀️ Giornata", items: [
-    { label: "☀️ Recap giornata", text: "Fammi il recap di oggi: impegni e promemoria dal calendario Giornata, scadenze di famiglia in arrivo nei prossimi 7 giorni, le mail importanti non lette, e il meteo di oggi a Fabbrico (Open-Meteo, gratuito). Breve, in ordine di orario." },
-    { label: "🗓️ La mia settimana", text: "Fammi il quadro dei prossimi 7 giorni: impegni dal calendario Giornata giorno per giorno, scadenze e bollette di famiglia, eventi di Pro Loco e Torneo del Prete. Segnalami i giorni più pieni." },
-    { label: "✅ Cose da fare", text: "Raccogli le cose da fare aperte: impegni non fatti del calendario, liste e promemoria, note recenti del Quaderno con azioni. Dammi una lista unica in ordine di urgenza." }
+    { label: "☀️ Recap giornata", text: "Fammi il recap di oggi: impegni e promemoria dal calendario Giornata, scadenze di famiglia in arrivo nei prossimi 7 giorni, le mail importanti non lette, il piano di oggi dall'app Piano alimentare e il meteo di oggi a Fabbrico (Open-Meteo, gratuito). Breve, in ordine di orario." },
+    { label: "🗓️ La mia settimana", text: "Fammi il quadro dei prossimi 7 giorni: impegni dal calendario Giornata giorno per giorno, scadenze e bollette di famiglia, attività della Pro Loco (planner), allenamenti e partite del Futsal. Segnalami i giorni più pieni." },
+    { label: "✅ Cose da fare", text: "Raccogli le cose da fare aperte: impegni non fatti del calendario, liste e promemoria, note recenti del Quaderno con azioni, attività Pro Loco assegnate a me. Dammi una lista unica in ordine di urgenza." },
+    { label: "📰 Rassegna del giorno", text: "Dall'app Rassegna: riassumimi le notizie salvate più importanti di oggi in 5 punti, con mercati e sport in fondo." },
+    { label: "👕 Cosa mi metto", text: "Guarda il meteo di oggi a Fabbrico (Open-Meteo) e il mio Guardaroba: suggeriscimi un outfit con capi che ho davvero, adatto al meteo e agli impegni di oggi in calendario." }
+  ]},
+  { g: "🥗 Piano", items: [
+    { label: "🥗 Piano di oggi", text: "Dall'app Piano alimentare: cosa prevede il piano di oggi (pasti e allenamento)? Breve." },
+    { label: "📅 Piano settimana", text: "Dall'app Piano alimentare: riassumimi il piano della settimana (pasti e allenamenti giorno per giorno) e cosa devo comprare." }
   ]},
   { g: "📧 Posta", items: [
     { label: "📧 Mail importanti", text: "Leggi le mail non lette degli ultimi 3 giorni e dimmi solo quelle importanti: mittente, di cosa si tratta e cosa devo fare, con eventuali scadenze. Ignora newsletter e pubblicità." },
@@ -444,18 +450,26 @@ const QUICK = [
     { label: "📈 Briefing mercati", text: "Fammi il briefing dei mercati di oggi: indici principali, cosa si è mosso e perché, cosa guardare domani." },
     { label: "💼 Il mio portafoglio", text: "Leggi le mie posizioni di investimento (contabilità personale, ramo investimenti) e dimmi come stanno andando con i prezzi di oggi: guadagni/perdite e notizie rilevanti sui titoli." }
   ]},
+  { g: "🏛️ Pro Loco", items: [
+    { label: "🏛️ Attività in scadenza", text: "Dal planner Pro Loco (app proloco): attività e promemoria in scadenza nelle prossime 3 settimane, con responsabile e stato. Segnala quelle in ritardo." },
+    { label: "💶 Conti Pro Loco", text: "Dalla contabilità della Pro Loco: situazione dell'anno, entrate e uscite principali, saldo e cose da sistemare." },
+    { label: "📰 La Piazza", text: "Da La Piazza di Fabbrico: articoli pubblicati di recente, bozze in attesa, nuove candidature e statistiche di lettura dell'ultimo mese." },
+    { label: "🎄 Vigilia e Festival", text: "Dalle app Festival e Vigilia: stato attuale (prenotazioni, area, staff, conti) e cose da fare prima del prossimo evento." }
+  ]},
+  { g: "⚽ Futsal", items: [
+    { label: "⚽ Settimana Futsal", text: "Dal gestionale Futsal: allenamenti e partite dei prossimi 7 giorni, presenze recenti e chi manca spesso." },
+    { label: "💶 Cassa Futsal", text: "Dal gestionale Futsal e dalla contabilità Futsal/Torneo del Prete: movimenti recenti, multe da incassare e saldo della stagione." },
+    { label: "📦 Magazzino e ordini", text: "Da Master/Inventory (app magazzino): articoli sotto scorta, ultimi movimenti e ordini ai fornitori aperti. Dimmi cosa riordinare." }
+  ]},
   { g: "✈️ Viaggi", items: [
     { label: "✈️ Prezzi voli", text: "Dall'app Voli: per ogni viaggio attivo il prezzo migliore registrato, quando è stato rilevato e se sta salendo o scendendo. Dimmi se conviene prenotare." }
   ]},
-  { g: "🎪 Associazioni", items: [
-    { label: "🎪 Prossimi eventi", text: "Fammi il punto su Pro Loco, Festival Fabbrico e Torneo del Prete: prossime scadenze e cose da fare, in ordine di urgenza." },
-    { label: "⚽ Conti Futsal", text: "Dalla contabilità Futsal/Torneo del Prete: situazione della stagione in corso, entrate e uscite principali e saldo di cassa." },
-    { label: "🏛️ Conti Pro Loco", text: "Dalla contabilità della Pro Loco: situazione dell'anno, entrate e uscite principali, saldo e cose da sistemare." }
-  ]},
-  { g: "📝 Appunti", items: [
+  { g: "🎓 Studio", items: [
+    { label: "🎓 Progressi Gradus", text: "Da Gradus: a che punto sono per ogni materia (livelli, esercizi fatti, punti deboli) e cosa mi conviene ripassare questa settimana." },
     { label: "📝 Ultime note", text: "Dal Quaderno: riassumi le note e le riunioni degli ultimi 7 giorni, con decisioni prese e cose da fare." }
   ]},
   { g: "🛠️ App e Argo", items: [
+    { label: "🔌 Test accesso app", text: "Fai un test di accesso a tutte le app con leggi_app.py: per ognuna dimmi solo sì/no e quanti elementi ci sono, senza riportare dati." },
     { label: "🛠️ Stato delle app", text: "Controlla le mie app: dimmi se ci sono errori evidenti, cose da sistemare e 3 miglioramenti utili. Non modificare niente finché non ti dico ok." },
     { label: "🧠 Cosa ricordi?", text: "Leggi memoria/NOTE.md e dimmi in breve cosa sai di me e dei miei progetti, e cosa ti manca per aiutarmi meglio." },
     { label: "➕ Nuovo agente", text: "Voglio un nuovo agente. Fammi 3 domande per capire di cosa ho bisogno, poi crealo in .claude/agents/ e aggiungilo alla tabella in CLAUDE.md." }
