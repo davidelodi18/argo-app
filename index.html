@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.5';</script>
+<script>window.APP_BUILD='2026-12-23.6';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -749,9 +749,13 @@ async function send() {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, baseText = "", vuoleAscoltare = false, timerSilenzio = null;
 const SILENZIO_MS = 20000;   // si ferma da solo dopo 20 secondi senza parlare
+let riavvii = 0;
+function chiudiUiDettatura() { listening = false; $("mic").classList.remove("rec"); $("hint").textContent = ""; updateSend(); }
 function fermaDettatura() {
   vuoleAscoltare = false; clearTimeout(timerSilenzio);
   try { rec && rec.stop(); } catch {}
+  // su iPhone a volte il microfono non si chiude: dopo un attimo lo forzo
+  setTimeout(() => { if (!vuoleAscoltare && listening) { try { rec.abort(); } catch {} chiudiUiDettatura(); } }, 700);
 }
 function armaSilenzio() { clearTimeout(timerSilenzio); timerSilenzio = setTimeout(fermaDettatura, SILENZIO_MS); }
 function avviaDettatura() {
@@ -761,31 +765,36 @@ function avviaDettatura() {
 }
 if (SR) {
   rec = new SR();
-  rec.lang = "it-IT"; rec.interimResults = true; rec.continuous = true;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // su iPhone l'ascolto "continuo" del browser si blocca: meglio frasi brevi che ripartono da sole
+  rec.lang = "it-IT"; rec.interimResults = true; rec.continuous = !ios;
   rec.onresult = e => {
     let t = "";
     for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
     $("req").value = (baseText ? baseText + " " : "") + t.trim();
-    updateSend(); armaSilenzio();
+    updateSend(); armaSilenzio(); riavvii = 0;
   };
   // il browser chiude l'ascolto dopo una pausa: se non hai toccato stop, riparte da solo
   rec.onend = () => {
-    if (vuoleAscoltare) { setTimeout(() => { if (vuoleAscoltare) avviaDettatura(); }, 150); return; }
-    listening = false; $("mic").classList.remove("rec"); $("hint").textContent = ""; updateSend();
+    if (vuoleAscoltare && ++riavvii <= 30) { setTimeout(() => { if (vuoleAscoltare) avviaDettatura(); }, 250); return; }
+    vuoleAscoltare = false; clearTimeout(timerSilenzio); chiudiUiDettatura();
   };
   rec.onerror = e => {
-    if (e.error === "no-speech" || e.error === "aborted") return;   // pausa: riparte da onend
-    vuoleAscoltare = false;
+    if ((e.error === "no-speech" || e.error === "aborted") && vuoleAscoltare) return;   // pausa: riparte da onend
+    vuoleAscoltare = false; clearTimeout(timerSilenzio); chiudiUiDettatura();
     $("hint").textContent = e.error === "not-allowed"
       ? "Consenti l'uso del microfono nelle impostazioni del browser."
       : "Non ho capito, riprova.";
   };
 }
 $("mic").onclick = () => {
+  riavvii = 0;
   if (!rec) { $("hint").textContent = "Dettatura non disponibile qui: usa il microfono della tastiera."; $("req").focus(); return; }
   if (vuoleAscoltare || listening) { fermaDettatura(); return; }
   vuoleAscoltare = true; armaSilenzio(); avviaDettatura();
 };
+// se l'app va in background o si blocca lo schermo, il microfono si spegne
+document.addEventListener("visibilitychange", () => { if (document.hidden && (vuoleAscoltare || listening)) fermaDettatura(); });
 // premendo invio mentre detti, l'ascolto si chiude
 $("send").addEventListener("click", () => { if (vuoleAscoltare) fermaDettatura(); });
 
