@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.9';</script>
+<script>window.APP_BUILD='2026-12-23.10';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -762,7 +762,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, baseText = "", vuoleAscoltare = false, timerSilenzio = null;
 const SILENZIO_MS = 20000;   // si ferma da solo dopo 20 secondi senza parlare
 let riavvii = 0;
-function chiudiUiDettatura() { listening = false; $("mic").classList.remove("rec"); $("hint").textContent = ""; updateSend(); }
+function chiudiUiDettatura() { if (!speakingId) sessioneAudio("auto"); listening = false; $("mic").classList.remove("rec"); $("hint").textContent = ""; updateSend(); }
 function fermaDettatura() {
   vuoleAscoltare = false; clearTimeout(timerSilenzio);
   try { rec && rec.stop(); } catch {}
@@ -771,6 +771,7 @@ function fermaDettatura() {
 }
 function armaSilenzio() { clearTimeout(timerSilenzio); timerSilenzio = setTimeout(fermaDettatura, SILENZIO_MS); }
 function avviaDettatura() {
+  sessioneAudio("play-and-record");
   baseText = $("req").value.trim();
   try { rec.start(); listening = true; $("mic").classList.add("rec"); $("hint").textContent = "Ti ascolto… puoi fare pause. Tocca 🎙️ quando hai finito."; }
   catch { /* già in ascolto */ }
@@ -954,19 +955,49 @@ function pulisci(t) {
   return (t || "").replace(/```[\s\S]*?```/g, " ").replace(/`([^`]+)`/g, "$1").replace(/\*\*|__|#+\s?/g, "")
     .replace(/https?:\/\/\S+/g, "link").replace(/^\s*[-•]\s+/gm, "").replace(/[→↳·]/g, ",").replace(/\s+\n/g, "\n");
 }
+// ───────── Priorità audio: la voce di Argo e il microfono passano sopra musica e altri suoni ─────────
+// navigator.audioSession (Safari/iPhone 16.4+): "transient" abbassa la musica mentre Argo parla,
+// "play-and-record" dà la priorità al microfono. Dove non esiste, non fa nulla.
+let ctxPriorita = null, oscPriorita = null;
+function sessioneAudio(tipo) {
+  try { if (navigator.audioSession) navigator.audioSession.type = tipo; } catch {}
+}
+function inizioVoce() {
+  sessioneAudio("transient");
+  // un suono impercettibile tiene attiva la sessione audio, così iOS abbassa la musica durante la lettura
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctxPriorita = ctxPriorita || new AC();
+    if (ctxPriorita.state === "suspended") ctxPriorita.resume();
+    if (!oscPriorita) {
+      const g = ctxPriorita.createGain(); g.gain.value = 0.0001;
+      oscPriorita = ctxPriorita.createOscillator(); oscPriorita.frequency.value = 20;
+      oscPriorita.connect(g); g.connect(ctxPriorita.destination); oscPriorita.start();
+    }
+  } catch {}
+}
+function fineVoce() {
+  try { if (oscPriorita) { oscPriorita.stop(); oscPriorita.disconnect(); } } catch {}
+  oscPriorita = null;
+  try { if (ctxPriorita) ctxPriorita.suspend(); } catch {}
+  if (!(typeof vuoleAscoltare !== "undefined" && vuoleAscoltare)) sessioneAudio("auto");
+}
+
 function speak(r) {
   if (!("speechSynthesis" in window)) { toast("La lettura vocale non è disponibile qui"); return; }
   const stessa = speakingId === r.id;
   speechSynthesis.cancel(); speakingId = null;
-  if (stessa) { renderChat(); return; }
+  if (stessa) { fineVoce(); renderChat(); return; }
   const testo = pulisci((r.titolo ? r.titolo + ". " : "") + (r.testo || ""));
   const pezzi = testo.match(/[^.!?\n]+[.!?]*\s*/g) || [testo];
   const v = voceIt();
   speakingId = r.id;
+  inizioVoce();
   pezzi.forEach((pz, i) => {
     const u = new SpeechSynthesisUtterance(pz.trim());
     u.lang = "it-IT"; if (v) u.voice = v; u.rate = velocita();
-    if (i === pezzi.length - 1) u.onend = () => { if (speakingId === r.id) { speakingId = null; renderChat(); } };
+    if (i === pezzi.length - 1) u.onend = u.onerror = () => { fineVoce(); if (speakingId === r.id) { speakingId = null; renderChat(); } };
     speechSynthesis.speak(u);
   });
   renderChat();
