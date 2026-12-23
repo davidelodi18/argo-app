@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.10';</script>
+<script>window.APP_BUILD='2026-12-23.11';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -984,7 +984,83 @@ function fineVoce() {
   if (!(typeof vuoleAscoltare !== "undefined" && vuoleAscoltare)) sessioneAudio("auto");
 }
 
-function speak(r) {
+// ───────── Voce in MP3 (creata da Argo sul server): suona come musica, esce dalle casse dell'auto ─────────
+const vociMem = {};                 // id risposta -> base64 dell'MP3
+const audioArgo = new Audio(); audioArgo.preload = "auto";
+let audioSbloccato = false, attesaVoce = null;
+const SILENZIO_MP3 = (() => {   // mezzo secondo di silenzio (WAV creato qui, sempre valido)
+  const n = 4000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, k) => v.setUint8(o + k, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+})();
+// iPhone: l'audio può partire da solo solo dopo un primo tocco: lo "sblocco" al primo tocco sull'app
+document.addEventListener("pointerdown", () => {
+  if (audioSbloccato) return; audioSbloccato = true;
+  try { audioArgo.src = SILENZIO_MP3; const p = audioArgo.play(); if (p) p.then(() => audioArgo.pause()).catch(() => {}); } catch {}
+}, { capture: true });
+function raccogliVoci(list) {
+  const pezzi = {}, normali = [];
+  list.forEach(r => {
+    const m = /^voce (\d+)\/(\d+)$/.exec(r.titolo || "");
+    if (m && /_v\d+$/.test(r.id) && r.richiesta) {
+      const g = pezzi[r.richiesta] || (pezzi[r.richiesta] = { n: +m[2], p: {}, ids: [] });
+      g.p[+m[1]] = r.testo || ""; g.ids.push(r.id);
+    } else normali.push(r);
+  });
+  Object.entries(pezzi).forEach(([rid, g]) => {
+    if (Object.keys(g.p).length < g.n) return;
+    const b64 = Array.from({ length: g.n }, (_, i) => g.p[i + 1]).join("");
+    vociMem[rid] = b64;
+    // sposto l'audio in argo/voci e libero la lista delle risposte
+    db.ref("argo/voci/" + rid).set(b64).then(() => {
+      const del = {}; g.ids.forEach(id => { del[id] = null; }); db.ref("argo/risposte").update(del);
+    }).catch(() => {});
+    if (attesaVoce && attesaVoce.id === rid) { const a = attesaVoce; attesaVoce = null; clearTimeout(a.timer); suonaVoce(a.r, b64); }
+  });
+  return normali;
+}
+async function voceDi(id) {
+  if (vociMem[id]) return vociMem[id];
+  try { const v = (await db.ref("argo/voci/" + id).once("value")).val(); if (v) vociMem[id] = v; return v; } catch { return null; }
+}
+function suonaVoce(r, b64) {
+  speechSynthesis && speechSynthesis.cancel();
+  try {
+    const bin = atob(b64), buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    if (audioArgo._url) URL.revokeObjectURL(audioArgo._url);
+    audioArgo._url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" }));
+    sessioneAudio("transient");
+    if ("mediaSession" in navigator && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: r.titolo || "Risposta di Argo", artist: "Argo", artwork: [{ src: "icon-180.png?v=2", sizes: "180x180", type: "image/png" }] });
+    }
+    audioArgo.src = audioArgo._url; audioArgo.playbackRate = velocita();
+    speakingId = r.id; renderChat();
+    audioArgo.onended = audioArgo.onerror = () => { if (speakingId === r.id) { speakingId = null; renderChat(); } sessioneAudio("auto"); };
+    const p = audioArgo.play();
+    if (p) p.catch(() => { speakingId = null; renderChat(); toast("Tocca 🔊 Ascolta per sentire la risposta"); });
+  } catch { speakSintesi(r); }
+}
+async function speak(r) {
+  const stessa = speakingId === r.id;
+  if (stessa || attesaVoce) {
+    if (attesaVoce) { clearTimeout(attesaVoce.timer); attesaVoce = null; }
+    audioArgo.pause(); try { speechSynthesis.cancel(); } catch {}
+    speakingId = null; fineVoce(); sessioneAudio("auto"); renderChat();
+    if (stessa) return;
+  }
+  const b64 = await voceDi(r.id);
+  if (b64) { suonaVoce(r, b64); return; }
+  // risposta appena arrivata: la voce MP3 arriva qualche secondo dopo, la aspetto un po'
+  if (!String(r.id).startsWith("siri") && Date.now() - (r.data || 0) < 3 * 60000) {
+    toast("Preparo la voce…");
+    attesaVoce = { id: r.id, r, timer: setTimeout(() => { if (attesaVoce && attesaVoce.id === r.id) { attesaVoce = null; speakSintesi(r); } }, 45000) };
+    return;
+  }
+  speakSintesi(r);
+}
+function speakSintesi(r) {
   if (!("speechSynthesis" in window)) { toast("La lettura vocale non è disponibile qui"); return; }
   const stessa = speakingId === r.id;
   speechSynthesis.cancel(); speakingId = null;
@@ -1203,7 +1279,7 @@ function renderChat() {
     m.querySelector('[data-a="copy"]').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(r.testo || ""); toast("Copiato"); };
     m.querySelector('[data-a="exp"]').onclick = () => apriEsporta(r);
     m.querySelector('[data-a="del"]').onclick = () => {
-      if (confirm("Eliminare questo scambio?")) { db.ref("argo/risposte/" + r.id).remove(); db.ref("argo/richieste/" + r.id).remove(); }
+      if (confirm("Eliminare questo scambio?")) { db.ref("argo/risposte/" + r.id).remove(); db.ref("argo/richieste/" + r.id).remove(); db.ref("argo/voci/" + r.id).remove(); }
     };
     box.append(m);
   };
@@ -1572,8 +1648,8 @@ try {
     ref.on("value", snap => {
       const list = [];
       snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
-      replies = list;
-      nuoveRisposte(list);
+      replies = raccogliVoci(list);
+      nuoveRisposte(replies);
       renderChat();
     }, () => {
       $("thread").innerHTML = '<div class="err">Non riesco a leggere la chat: controlla la connessione.</div>';
