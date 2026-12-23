@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.15';</script>
+<script>window.APP_BUILD='2026-12-23.16';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -1051,11 +1051,12 @@ async function apriAllegato(rid, i, nome) {
   const sh = document.createElement("div"); sh.className = "sheet exp";
   sh.innerHTML = `<div class="sheet-bg"></div><div class="sheet-p exp-p"><div class="sheet-h"><b>📎 ${esc(nome)}</b><button class="sheet-x" aria-label="Chiudi">✕</button></div>
     <div class="exs">Scarico il file…</div>
+    <div class="exb copia" hidden><button class="pri" data-x="copy" style="grid-column: 1 / -1">📋 Copia il contenuto</button></div>
     <div class="exb fine" hidden><button class="pri" data-x="share">📤 Condividi</button><button data-x="dl">⬇️ Salva / Apri</button></div></div>`;
   document.body.append(sh);
   const chiudi = () => sh.remove();
   sh.querySelector(".sheet-bg").onclick = chiudi; sh.querySelector(".sheet-x").onclick = chiudi;
-  let file = null;
+  let file = null, testo = null;
   try {
     let b64 = fileMem[rid + "/" + i];
     if (!b64) { const v = (await db.ref("argo/file/" + rid + "/" + i).once("value")).val(); b64 = v && v.b64; if (b64) fileMem[rid + "/" + i] = b64; }
@@ -1063,6 +1064,10 @@ async function apriAllegato(rid, i, nome) {
     file = blobDaB64(b64, nome);
     sh.querySelector(".exs").textContent = `Pronto: ${nome} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
     sh.querySelector(".fine").hidden = false;
+    // file di testo (html, codice, csv…): si può copiare tutto il contenuto
+    if (/^(text\/|application\/json)/.test(file.type) || /\.(html?|js|css|json|csv|txt|md|py|xml|svg)$/i.test(nome)) {
+      testo = await file.text(); sh.querySelector(".copia").hidden = false;
+    }
   } catch (e) { sh.querySelector(".exs").textContent = "Non riesco ad aprirlo: " + e.message; }
   sh.querySelector('[data-x="share"]').onclick = async () => {
     if (!file) return;
@@ -1071,6 +1076,18 @@ async function apriAllegato(rid, i, nome) {
     } else { scaricaBlob(file, file.name); toast("Condivisione non disponibile qui: file scaricato"); }
   };
   sh.querySelector('[data-x="dl"]').onclick = () => { if (file) scaricaBlob(file, file.name); };
+  sh.querySelector('[data-x="copy"]').onclick = () => {
+    if (testo == null) return;
+    const fatto = () => toast("Copiato: " + nome + " (" + Math.round(testo.length / 1024) + " KB di testo)");
+    const vecchio = () => {   // riserva: copia con una casella nascosta
+      const t = document.createElement("textarea"); t.value = testo; t.setAttribute("readonly", "");
+      t.style.cssText = "position:fixed;top:0;left:0;opacity:0;"; document.body.append(t);
+      t.focus(); t.select(); t.setSelectionRange(0, testo.length);
+      const ok = document.execCommand("copy"); t.remove(); ok ? fatto() : toast("Copia non riuscita: usa Condividi → Copia");
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(testo).then(fatto, vecchio);
+    else vecchio();
+  };
 }
 function raccogliVoci(list) {
   list = raccogliFile(list);
