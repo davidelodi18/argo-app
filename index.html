@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.4';</script>
+<script>window.APP_BUILD='2026-12-23.5';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -238,6 +238,10 @@
   #app .hint:empty { display: none; }
   .composer { flex: none; display: flex; align-items: flex-end; gap: 6px; margin: 0 -12px; padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
     background: var(--bg); border-top: 1px solid var(--line); }
+  .reqbox { flex: 1; min-width: 0; position: relative; display: flex; }
+  .reqbox textarea { padding-right: 36px !important; }
+  #reqClear { position: absolute; right: 7px; top: 8px; width: 26px; height: 26px; padding: 0; border-radius: 50%;
+    background: var(--card2); color: var(--muted); border: 1px solid var(--line); font-size: 13px; line-height: 1; }
   .composer textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 140px; resize: none; padding: 9px 14px; border-radius: 20px;
     font-size: 16px; line-height: 1.35; background: var(--card); overflow-y: auto; }
   .cbtn2 { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 12px; background: var(--card2); color: var(--text);
@@ -301,7 +305,7 @@
     <button class="cbtn2" id="btnFile" title="Allega foto o documenti" aria-label="Allega foto o documenti">📎</button>
     <button class="cbtn2" id="btnQuick" title="Richieste rapide" aria-label="Richieste rapide">⚡</button>
     <button class="cbtn2 rep" id="repTog" aria-pressed="false" title="Report: auto" aria-label="Report: auto">📊<i id="repBadge">A</i></button>
-    <textarea id="req" rows="1" placeholder="Scrivi ad Argo…" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" name="argo-msg" data-form-type="other" enterkeyhint="send"></textarea>
+    <div class="reqbox"><textarea id="req" rows="1" placeholder="Scrivi ad Argo…" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" name="argo-msg" data-form-type="other" enterkeyhint="send"></textarea><button type="button" id="reqClear" hidden title="Cancella il messaggio" aria-label="Cancella il messaggio">✕</button></div>
     <button class="cbtn2 round" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
     <button class="cbtn2 round send" id="send" hidden aria-label="Invia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
   </div>
@@ -593,7 +597,7 @@ function fmtDate(ts) {
 }
 function updateSend() {
   const pieno = !!$("req").value.trim() || (typeof allegati !== "undefined" && allegati.length > 0);
-  $("send").hidden = !pieno; $("mic").hidden = pieno && !(typeof vuoleAscoltare !== "undefined" && vuoleAscoltare);
+  $("send").hidden = !pieno; $("reqClear").hidden = !$("req").value.length; $("mic").hidden = pieno && !(typeof vuoleAscoltare !== "undefined" && vuoleAscoltare);
   $("send").disabled = !pieno || !signedIn;
   const t = $("req"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 140) + "px";
 }
@@ -786,6 +790,10 @@ $("mic").onclick = () => {
 $("send").addEventListener("click", () => { if (vuoleAscoltare) fermaDettatura(); });
 
 $("req").addEventListener("input", updateSend);
+$("reqClear").onclick = () => {
+  if (typeof vuoleAscoltare !== "undefined" && vuoleAscoltare) fermaDettatura();
+  $("req").value = ""; $("req").dispatchEvent(new Event("input"));
+};
 // Computer: Invio manda il messaggio, Option/Alt+Invio (o Maiusc+Invio) va a capo
 $("req").addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
