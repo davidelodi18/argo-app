@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.13';</script>
+<script>window.APP_BUILD='2026-12-23.14';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -557,7 +557,10 @@ function renderRepos() {
   });
   $("repoCount").textContent = selected.size ? `${selected.size} selezionate` : "solo Argo";
 }
-function saveRepos() { store.set("argo.repos", [...selected]); }
+function saveRepos() {
+  store.set("argo.repos", [...selected]);
+  if (typeof db !== "undefined" && db && typeof signedIn !== "undefined" && signedIn) db.ref("argo/config/repos").set([...selected].length ? [...selected] : null);
+}
 
 function useChip(text) {
   chiudiSheet();
@@ -999,7 +1002,71 @@ document.addEventListener("pointerdown", () => {
   if (audioSbloccato) return; audioSbloccato = true;
   try { audioArgo.src = SILENZIO_MP3; const p = audioArgo.play(); if (p) p.then(() => audioArgo.pause()).catch(() => {}); } catch {}
 }, { capture: true });
+let fileIdx = {};
+const fileMem = {};
+const MIME = { html: "text/html", htm: "text/html", pdf: "application/pdf", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv", json: "application/json", txt: "text/plain", md: "text/markdown", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", zip: "application/zip", js: "text/javascript", css: "text/css" };
+function blobDaB64(b64, nome) {
+  const bin = atob(b64), buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const ext = (nome.split(".").pop() || "").toLowerCase();
+  return new File([buf], nome, { type: MIME[ext] || "application/octet-stream" });
+}
+function raccogliFile(list) {
+  const gruppi = {}, resto = [];
+  list.forEach(r => {
+    const m = /^file (\d+)\/(\d+) (\d+)\/(\d+) (.+)$/.exec(r.titolo || "");
+    if (m && /_f\d+_\d+$/.test(r.id) && r.richiesta) {
+      const key = r.richiesta + "/" + m[1];
+      const g = gruppi[key] || (gruppi[key] = { rid: r.richiesta, i: m[1], n: +m[4], nome: m[5], p: {}, ids: [] });
+      g.p[+m[3]] = r.testo || ""; g.ids.push(r.id);
+    } else resto.push(r);
+  });
+  Object.values(gruppi).forEach(g => {
+    if (Object.keys(g.p).length < g.n) return;
+    const b64 = Array.from({ length: g.n }, (_, k) => g.p[k + 1]).join("");
+    fileMem[g.rid + "/" + g.i] = b64;
+    db.ref("argo/file/" + g.rid + "/" + g.i).set({ nome: g.nome, b64 })
+      .then(() => db.ref("argo/fileIdx/" + g.rid + "/" + g.i).set(g.nome))
+      .then(() => { const del = {}; g.ids.forEach(id => { del[id] = null; }); return db.ref("argo/risposte").update(del); })
+      .catch(() => {});
+    (fileIdx[g.rid] = fileIdx[g.rid] || {})[g.i] = g.nome;
+  });
+  return resto;
+}
+function allegatiDi(rid) {
+  const v = fileIdx[rid]; if (!v) return [];
+  return Object.entries(v).filter(([, n]) => n).map(([i, nome]) => ({ i, nome }));
+}
+async function apriAllegato(rid, i, nome) {
+  document.querySelectorAll(".sheet.exp").forEach(x => x.remove());
+  const sh = document.createElement("div"); sh.className = "sheet exp";
+  sh.innerHTML = `<div class="sheet-bg"></div><div class="sheet-p exp-p"><div class="sheet-h"><b>📎 ${esc(nome)}</b><button class="sheet-x" aria-label="Chiudi">✕</button></div>
+    <div class="exs">Scarico il file…</div>
+    <div class="exb fine" hidden><button class="pri" data-x="share">📤 Condividi</button><button data-x="dl">⬇️ Salva / Apri</button></div></div>`;
+  document.body.append(sh);
+  const chiudi = () => sh.remove();
+  sh.querySelector(".sheet-bg").onclick = chiudi; sh.querySelector(".sheet-x").onclick = chiudi;
+  let file = null;
+  try {
+    let b64 = fileMem[rid + "/" + i];
+    if (!b64) { const v = (await db.ref("argo/file/" + rid + "/" + i).once("value")).val(); b64 = v && v.b64; if (b64) fileMem[rid + "/" + i] = b64; }
+    if (!b64) throw new Error("file non trovato");
+    file = blobDaB64(b64, nome);
+    sh.querySelector(".exs").textContent = `Pronto: ${nome} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
+    sh.querySelector(".fine").hidden = false;
+  } catch (e) { sh.querySelector(".exs").textContent = "Non riesco ad aprirlo: " + e.message; }
+  sh.querySelector('[data-x="share"]').onclick = async () => {
+    if (!file) return;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: file.name }); } catch (e) { if (e.name !== "AbortError") scaricaBlob(file, file.name); }
+    } else { scaricaBlob(file, file.name); toast("Condivisione non disponibile qui: file scaricato"); }
+  };
+  sh.querySelector('[data-x="dl"]').onclick = () => { if (file) scaricaBlob(file, file.name); };
+}
 function raccogliVoci(list) {
+  list = raccogliFile(list);
   const pezzi = {}, normali = [];
   list.forEach(r => {
     const m = /^voce (\d+)\/(\d+)$/.exec(r.titolo || "");
@@ -1279,12 +1346,14 @@ function renderChat() {
     if (report) { el.classList.add("hasrep"); el.append(disegnaReport(report)); }
     box.append(el);
     const m = document.createElement("div"); m.className = "meta2";
-    m.innerHTML = `Argo · ${fmtDate(r.data || Date.now())}<button data-a="say">${speakingId === r.id ? "■ Stop" : "🔊 Ascolta"}</button><button data-a="copy">Copia</button><button data-a="exp">⬇️ Esporta</button><button data-a="del">Elimina</button>`;
+    m.innerHTML = `Argo · ${fmtDate(r.data || Date.now())}<button data-a="say">${speakingId === r.id ? "■ Stop" : "🔊 Ascolta"}</button><button data-a="copy">Copia</button><button data-a="exp">⬇️ Esporta</button><button data-a="del">Elimina</button>` +
+      allegatiDi(r.id).map(a => `<button data-f="${esc(a.i)}" data-n="${esc(a.nome)}">📎 ${esc(a.nome)}</button>`).join("");
+    m.querySelectorAll("[data-f]").forEach(b => b.onclick = () => apriAllegato(r.id, b.dataset.f, b.dataset.n));
     m.querySelector('[data-a="say"]').onclick = () => speak(r);
     m.querySelector('[data-a="copy"]').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(r.testo || ""); toast("Copiato"); };
     m.querySelector('[data-a="exp"]').onclick = () => apriEsporta(r);
     m.querySelector('[data-a="del"]').onclick = () => {
-      if (confirm("Eliminare questo scambio?")) { db.ref("argo/risposte/" + r.id).remove(); db.ref("argo/richieste/" + r.id).remove(); db.ref("argo/voci/" + r.id).remove(); }
+      if (confirm("Eliminare questo scambio?")) { db.ref("argo/risposte/" + r.id).remove(); db.ref("argo/richieste/" + r.id).remove(); db.ref("argo/voci/" + r.id).remove(); db.ref("argo/file/" + r.id).remove(); db.ref("argo/fileIdx/" + r.id).remove(); }
     };
     box.append(m);
   };
@@ -1661,6 +1730,14 @@ try {
     });
     if (cfgRef) cfgRef.off();
     db.ref("argo/config/pulsanti").on("value", snap => { myButtons = snap.val() || []; renderChips(); });
+    // app su cui lavorare: uguali su tutti i dispositivi (la prima volta carico quelle di questo dispositivo)
+    db.ref("argo/config/repos").on("value", snap => {
+      const v = snap.val();
+      if (Array.isArray(v)) { selected = new Set(v); store.set("argo.repos", v); renderRepos(); }
+      else if (selected.size) db.ref("argo/config/repos").set([...selected]);
+    });
+    // indice degli allegati (solo i nomi: il contenuto si scarica quando lo apri)
+    db.ref("argo/fileIdx").limitToLast(60).on("value", snap => { fileIdx = snap.val() || {}; renderChat(); });
     cfgRef = db.ref("argo/config/github");
     cfgRef.on("value", snap => {
       ghToken = snap.val() || null;
