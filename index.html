@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.11';</script>
+<script>window.APP_BUILD='2026-12-23.12';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -1020,8 +1020,11 @@ function raccogliVoci(list) {
   });
   return normali;
 }
+const vociChieste = new Set();
 async function voceDi(id) {
   if (vociMem[id]) return vociMem[id];
+  if (vociChieste.has(id) && !vociMem[id]) { await new Promise(r => setTimeout(r, 800)); if (vociMem[id]) return vociMem[id]; }
+  vociChieste.add(id);
   try { const v = (await db.ref("argo/voci/" + id).once("value")).val(); if (v) vociMem[id] = v; return v; } catch { return null; }
 }
 function suonaVoce(r, b64) {
@@ -1031,7 +1034,7 @@ function suonaVoce(r, b64) {
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     if (audioArgo._url) URL.revokeObjectURL(audioArgo._url);
     audioArgo._url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" }));
-    sessioneAudio("transient");
+    sessioneAudio("playback");
     if ("mediaSession" in navigator && window.MediaMetadata) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: r.titolo || "Risposta di Argo", artist: "Argo", artwork: [{ src: "icon-180.png?v=2", sizes: "180x180", type: "image/png" }] });
     }
@@ -1039,8 +1042,8 @@ function suonaVoce(r, b64) {
     speakingId = r.id; renderChat();
     audioArgo.onended = audioArgo.onerror = () => { if (speakingId === r.id) { speakingId = null; renderChat(); } sessioneAudio("auto"); };
     const p = audioArgo.play();
-    if (p) p.catch(() => { speakingId = null; renderChat(); toast("Tocca 🔊 Ascolta per sentire la risposta"); });
-  } catch { speakSintesi(r); }
+    if (p) p.catch(e => { speakingId = null; renderChat(); toast("Audio non partito (" + (e && e.name || "errore") + "): leggo con la voce del telefono"); speakSintesi(r); });
+  } catch (e) { toast("Audio non valido (" + (e && e.message || e) + ")"); speakSintesi(r); }
 }
 async function speak(r) {
   const stessa = speakingId === r.id;
@@ -1050,6 +1053,7 @@ async function speak(r) {
     speakingId = null; fineVoce(); sessioneAudio("auto"); renderChat();
     if (stessa) return;
   }
+  if (vociMem[r.id]) { suonaVoce(r, vociMem[r.id]); return; }
   const b64 = await voceDi(r.id);
   if (b64) { suonaVoce(r, b64); return; }
   // risposta appena arrivata: la voce MP3 arriva qualche secondo dopo, la aspetto un po'
@@ -1266,6 +1270,7 @@ function renderChat() {
   if (!items.length) box.innerHTML = '<div class="empty">' + (curChat ? "Chat vuota." : "Nuova chat: scrivi qui sotto, oppure premi ⚡ per le richieste rapide. Le chat precedenti sono in 💬.") + '</div>';
   const unread = rs.filter(r => !seen.has(r.id)).length;
 
+  rs.slice(-4).forEach(r => { if (!vociMem[r.id] && !String(r.id).startsWith("siri")) voceDi(r.id); });
   const argoBubble = r => {
     const el = document.createElement("div");
     el.className = "bub argo" + (seen.has(r.id) ? "" : " new");
