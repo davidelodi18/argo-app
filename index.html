@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.16';</script>
+<script>window.APP_BUILD='2026-12-23.17';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -1148,7 +1148,7 @@ async function speak(r) {
   const b64 = await voceDi(r.id);
   if (b64) { suonaVoce(r, b64); return; }
   // risposta appena arrivata: la voce MP3 arriva qualche secondo dopo, la aspetto un po'
-  if (!String(r.id).startsWith("siri") && Date.now() - (r.data || 0) < 3 * 60000) {
+  if (Date.now() - (r.data || 0) < 3 * 60000) {
     toast("Preparo la voce…");
     attesaVoce = { id: r.id, r, timer: setTimeout(() => { if (attesaVoce && attesaVoce.id === r.id) { attesaVoce = null; speakSintesi(r); } }, 45000) };
     return;
@@ -1164,7 +1164,7 @@ function speakSintesi(r) {
   const pezzi = testo.match(/[^.!?\n]+[.!?]*\s*/g) || [testo];
   const v = voceIt();
   speakingId = r.id;
-  inizioVoce();
+  sessioneAudio("playback");
   pezzi.forEach((pz, i) => {
     const u = new SpeechSynthesisUtterance(pz.trim());
     u.lang = "it-IT"; if (v) u.voice = v; u.rate = velocita();
@@ -1361,7 +1361,7 @@ function renderChat() {
   if (!items.length) box.innerHTML = '<div class="empty">' + (curChat ? "Chat vuota." : "Nuova chat: scrivi qui sotto, oppure premi ⚡ per le richieste rapide. Le chat precedenti sono in 💬.") + '</div>';
   const unread = rs.filter(r => !seen.has(r.id)).length;
 
-  rs.slice(-4).forEach(r => { if (!vociMem[r.id] && !String(r.id).startsWith("siri")) voceDi(r.id); });
+  rs.slice(-4).forEach(r => { if (!vociMem[r.id]) voceDi(r.id); });
   const argoBubble = r => {
     const el = document.createElement("div");
     el.className = "bub argo" + (seen.has(r.id) ? "" : " new");
