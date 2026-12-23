@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.14';</script>
+<script>window.APP_BUILD='2026-12-23.15';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -276,6 +276,8 @@
   .pdfdoc .ph { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #0369a1; padding-bottom: 6px; margin-bottom: 10px; }
   .pdfdoc .ph b { font-size: 18px; color: #0369a1; } .pdfdoc .ph span { font-size: 12px; color: #5b6475; }
   .pdfdoc .rb, .pdfdoc tr, .pdfdoc .kpi { break-inside: avoid; }
+  .reposAll { display: flex; gap: 8px; margin: 8px 0 6px; }
+  .reposAll button { flex: 1; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-weight: 600; font-size: 14px; }
   /* computer: più spazio alla chat */
   @media (min-width: 1000px) {
     #app { max-width: 920px; padding-left: 24px; padding-right: 24px; }
@@ -379,6 +381,7 @@
     <section class="card">
     <details id="repoBox">
       <summary><span class="label">App su cui lavorare</span><span class="count" id="repoCount"></span></summary>
+      <div class="reposAll"><button type="button" id="repAll">✅ Seleziona tutte</button><button type="button" id="repNone">Nessuna</button></div>
       <div class="repos" id="repos"></div>
     </details>
     </section>
@@ -557,6 +560,10 @@ function renderRepos() {
   });
   $("repoCount").textContent = selected.size ? `${selected.size} selezionate` : "solo Argo";
 }
+document.addEventListener("click", e => {
+  if (e.target.id === "repAll") { REPOS.forEach(([n]) => selected.add(n)); saveRepos(); renderRepos(); toast("Tutte le app selezionate"); }
+  if (e.target.id === "repNone") { selected.clear(); saveRepos(); renderRepos(); }
+});
 function saveRepos() {
   store.set("argo.repos", [...selected]);
   if (typeof db !== "undefined" && db && typeof signedIn !== "undefined" && signedIn) db.ref("argo/config/repos").set([...selected].length ? [...selected] : null);
