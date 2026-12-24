@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-24.1';</script>
+<script>window.APP_BUILD='2026-12-24.2';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -700,6 +700,34 @@ function disegnaTray() {
 }
 $("btnFile").onclick = () => $("fileIn").click();
 $("fileIn").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) aggiungiFile(f); };
+// foto e file incollati (⌘V / Incolla) o trascinati nella chat diventano allegati
+function fileDaAppunti(dt) {
+  const out = [];
+  if (!dt) return out;
+  for (const it of dt.items || []) if (it.kind === "file") { const f = it.getAsFile(); if (f) out.push(f); }
+  if (!out.length) for (const f of dt.files || []) out.push(f);
+  return out.map((f, i) => {
+    const generico = !f.name || /^image\.(png|jpe?g|gif|webp|heic)$/i.test(f.name);
+    if (!generico) return f;
+    const ext = ((f.type || "image/png").split("/")[1] || "png").replace("jpeg", "jpg");
+    const ora = new Date().toTimeString().slice(0, 8).replace(/:/g, "");
+    try { return new File([f], `foto-${ora}${i ? "-" + (i + 1) : ""}.${ext}`, { type: f.type || "image/png" }); } catch { return f; }
+  });
+}
+document.addEventListener("paste", e => {
+  const f = fileDaAppunti(e.clipboardData);
+  if (!f.length) return;
+  const testo = (e.clipboardData.getData("text/plain") || "").trim();
+  if (!testo || f.some(x => (x.type || "").startsWith("image/"))) e.preventDefault();
+  aggiungiFile(f);
+  toast(f.length === 1 ? "Allegato aggiunto" : f.length + " allegati aggiunti");
+});
+document.addEventListener("dragover", e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
+document.addEventListener("drop", e => {
+  const f = fileDaAppunti(e.dataTransfer);
+  if (!f.length) return;
+  e.preventDefault(); aggiungiFile(f);
+});
 
 async function avvia(id, payload, codici) {
   const node = db.ref("argo/richieste/" + id);
