@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-23.17';</script>
+<script>window.APP_BUILD='2026-12-24.1';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -395,6 +395,13 @@
       </div>
       <button class="vbtn" id="cfgCopy" hidden style="margin-top:10px">📋 Copia token per il comando rapido</button>
       <button class="lnk2" id="cfgDel" hidden>Scollega</button>
+    </details>
+    </section>
+    <section class="card">
+    <details id="driveBox">
+      <summary><span class="label">Google Drive</span><span class="count" id="driveState"></span></summary>
+      <p class="hint" style="margin:8px 0">Argo legge in sola lettura tutto il Drive degli account che colleghi (anche i file nuovi). Nella schermata di Google scegli l'account, poi «Avanzate › Vai ad Argo» e lascia la spunta sul Drive.</p>
+      <button class="vbtn" id="driveCollega">🔗 Collega un account Google</button>
     </details>
     </section>
     <section class="card">
@@ -1765,6 +1772,7 @@ try {
     cfgRef = db.ref("argo/config/github");
     cfgRef.on("value", snap => {
       ghToken = snap.val() || null;
+      inviaCodiceDrive();
       $("cfgState").textContent = ghToken ? "collegato ✓" : "non collegato";
       $("cfgDel").hidden = !ghToken; $("cfgCopy").hidden = !ghToken;
     });
@@ -1788,6 +1796,35 @@ try {
 }
 
 // ───────── Aggiornamento app (come le altre: APP_BUILD + banner + tasto) ─────────
+
+// --- Google Drive: collegamento di un account (consenso Google → codice → workflow collega-google.yml) ---
+const DRIVE_OAUTH_ID = "451546342107-unq7rr1t04dikrf80qh6h091ipc7sc99.apps.googleusercontent.com";
+const DRIVE_REDIRECT = "https://davidelodi18.github.io/argo-app/";
+(function () {
+  const q = new URLSearchParams(location.search);
+  if (q.get("state") === "argo-drive" && (q.get("code") || q.get("error"))) {
+    try { if (q.get("code")) sessionStorage.setItem("argo.driveCode", q.get("code")); } catch {}
+    if (q.get("error")) setTimeout(() => toast("Collegamento Google annullato"), 800);
+    window.history.replaceState(null, "", location.pathname);
+  }
+})();
+$("driveCollega").onclick = () => {
+  const p = new URLSearchParams({ client_id: DRIVE_OAUTH_ID, redirect_uri: DRIVE_REDIRECT, response_type: "code",
+    scope: "https://www.googleapis.com/auth/drive.readonly", access_type: "offline", prompt: "select_account consent", state: "argo-drive" });
+  location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + p;
+};
+async function inviaCodiceDrive() {
+  let c = null; try { c = sessionStorage.getItem("argo.driveCode"); } catch {}
+  if (!c || !ghToken) return;
+  try { sessionStorage.removeItem("argo.driveCode"); } catch {}
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/collega-google.yml/dispatches`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
+    body: JSON.stringify({ ref: "main", inputs: { codice: c } })
+  }).catch(() => null);
+  toast(r && (r.status === 204 || r.ok) ? "Sto collegando il Drive: tra circa un minuto arriva la notifica" : "GitHub non ha avviato il collegamento: riprova");
+  if (r && (r.status === 204 || r.ok)) $("driveState").textContent = "collegamento in corso…";
+}
 const APP_BUILD = window.APP_BUILD || "";
 $("ver").textContent = "Versione " + APP_BUILD;
 async function buildOnline() {
