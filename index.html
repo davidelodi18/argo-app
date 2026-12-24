@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-24.2';</script>
+<script>window.APP_BUILD='2026-12-24.3';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -401,6 +401,7 @@
     <details id="driveBox">
       <summary><span class="label">Google Drive</span><span class="count" id="driveState"></span></summary>
       <p class="hint" style="margin:8px 0">Argo legge in sola lettura tutto il Drive degli account che colleghi (anche i file nuovi). Nella schermata di Google scegli l'account, poi «Avanzate › Vai ad Argo» e lascia la spunta sul Drive.</p>
+      <div id="driveLista" class="hint" style="margin:0 0 10px"></div>
       <button class="vbtn" id="driveCollega">🔗 Collega un account Google</button>
     </details>
     </section>
@@ -1781,7 +1782,17 @@ try {
     ref.on("value", snap => {
       const list = [];
       snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
-      replies = raccogliVoci(list);
+      // avvisi di collegamento Drive (dal workflow): li sposto in argo/config/drive e non li mostro in chat
+      const stato = list.filter(r => /^drive_/.test(r.id) && /^drive (collegato|scollegato) /.test(r.titolo || ""));
+      if (stato.length) {
+        const upd = {}, del = {};
+        stato.sort((a, b) => (a.data || 0) - (b.data || 0)).forEach(r => {
+          const [, tipo, nome] = /^drive (collegato|scollegato) (\S+)/.exec(r.titolo);
+          upd[nome] = tipo === "collegato" ? { email: r.testo, data: r.data } : null; del[r.id] = null;
+        });
+        db.ref("argo/config/drive").update(upd).then(() => db.ref("argo/risposte").update(del)).catch(() => {});
+      }
+      replies = raccogliVoci(list.filter(r => !stato.includes(r)));
       nuoveRisposte(replies);
       renderChat();
     }, () => {
@@ -1797,6 +1808,7 @@ try {
     });
     // indice degli allegati (solo i nomi: il contenuto si scarica quando lo apri)
     db.ref("argo/fileIdx").limitToLast(60).on("value", snap => { fileIdx = snap.val() || {}; renderChat(); });
+    db.ref("argo/config/drive").on("value", snap => mostraDrive(snap.val() || {}));
     cfgRef = db.ref("argo/config/github");
     cfgRef.on("value", snap => {
       ghToken = snap.val() || null;
@@ -1841,6 +1853,13 @@ $("driveCollega").onclick = () => {
     scope: "https://www.googleapis.com/auth/drive.readonly", access_type: "offline", prompt: "select_account consent", state: "argo-drive" });
   location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + p;
 };
+function mostraDrive(acc) {
+  const v = Object.entries(acc).filter(([, x]) => x && x.email);
+  $("driveState").textContent = v.length ? (v.length === 1 ? "1 collegato ✓" : v.length + " collegati ✓") : "nessuno";
+  $("driveLista").innerHTML = v.length
+    ? v.map(([n, x]) => `✅ <b>${esc(x.email)}</b> · dal ${new Date(x.data).toLocaleDateString("it-IT")}`).join("<br>")
+    : "Nessun account collegato.";
+}
 async function inviaCodiceDrive() {
   let c = null; try { c = sessionStorage.getItem("argo.driveCode"); } catch {}
   if (!c || !ghToken) return;
