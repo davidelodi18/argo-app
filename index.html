@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-24.4';</script>
+<script>window.APP_BUILD='2026-12-26.1';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -287,6 +287,16 @@
     .bub.argo.hasrep { max-width: 100%; }
   }
   @media (min-width: 1400px) { #app { max-width: 1040px; } }
+  .modelpill { display: inline-flex; align-items: center; gap: 3px; margin-top: 1px; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--card2); color: var(--muted); font-size: 12px; font-weight: 600; line-height: 18px; cursor: pointer; }
+  .modelpill:active { border-color: var(--accent); }
+  .mlist { display: grid; gap: 8px; }
+  .mopt { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; text-align: left; padding: 12px 14px;
+    border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+  .mopt b { font-size: 16px; } .mopt small { grid-column: 1; color: var(--muted); font-size: 13px; }
+  .mopt .ok { grid-row: 1 / span 2; grid-column: 2; color: var(--accent); font-size: 20px; visibility: hidden; }
+  .mopt[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(3,105,161,.12); }
+  .mopt[aria-checked="true"] .ok { visibility: visible; }
 </style>
 </head>
 <body>
@@ -296,7 +306,7 @@
       <img src="icon-180.png?v=2" alt="">
       <div>
         <h1>Argo</h1>
-        <p class="hsub">Il tuo assistente e i suoi agenti</p>
+        <button type="button" class="modelpill" id="modelBtn" aria-haspopup="dialog" title="Scegli il modello"><span id="modelNome">Sonnet 5.5</span> <span aria-hidden="true">▾</span></button>
       </div>
     </div>
     <div class="hbtns">
@@ -322,6 +332,15 @@
     <div class="reqbox"><textarea id="req" rows="1" placeholder="Scrivi ad Argo…" autocomplete="off" autocorrect="on" autocapitalize="sentences" spellcheck="true" name="argo-msg" data-form-type="other" enterkeyhint="send"></textarea><button type="button" id="reqClear" hidden title="Cancella il messaggio" aria-label="Cancella il messaggio">✕</button></div>
     <button class="cbtn2 round" id="mic" title="Detta a voce" aria-label="Detta a voce">🎙️</button>
     <button class="cbtn2 round send" id="send" hidden aria-label="Invia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
+  </div>
+</div>
+
+<div class="sheet" id="shModel" hidden>
+  <div class="sheet-bg" data-close></div>
+  <div class="sheet-p" role="dialog" aria-label="Modello">
+    <div class="sheet-h"><b>Modello di Argo</b><button class="sheet-x" data-close aria-label="Chiudi">✕</button></div>
+    <div class="mlist" id="modelList"></div>
+    <p class="hint" style="margin:10px 4px 0">Vale per i prossimi messaggi da questa app, su tutti i tuoi dispositivi. Siri usa sempre Sonnet. Tutto rientra nel tuo abbonamento.</p>
   </div>
 </div>
 
@@ -737,7 +756,7 @@ async function avvia(id, payload, codici) {
     const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}/dispatches`, {
       method: "POST",
       headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
-      body: JSON.stringify({ ref: "main", inputs: { id, messaggio: payload.slice(0, 60000), push: lsGetRaw("argo.push") || "", allegati: (codici || []).join(",") } })
+      body: JSON.stringify({ ref: "main", inputs: { id, messaggio: payload.slice(0, 60000), push: lsGetRaw("argo.push") || "", allegati: (codici || []).join(","), modello } })
     });
     if (r.status === 204 || r.ok) node.update({ sessione: RUNS_URL, errore: null });
     else {
@@ -791,7 +810,7 @@ async function send() {
       }
       $("hint").textContent = "";
     }
-    await node.set({ testo: text, data: ora, repos, modo: ghToken ? "auto" : "code", chat: curChat, allegati: meta });
+    await node.set({ testo: text, data: ora, repos, modo: ghToken ? "auto" : "code", chat: curChat, allegati: meta, modello });
   }
   catch { $("hint").textContent = ""; toast("Non riesco a salvare il messaggio: controlla la connessione"); $("req").value = text; allegati = daCaricare; disegnaTray(); updateSend(); return; }
   if (!ghToken) { window.location.href = codeUrl(id, text, repos); return; }
@@ -1810,6 +1829,7 @@ try {
     // indice degli allegati (solo i nomi: il contenuto si scarica quando lo apri)
     db.ref("argo/fileIdx").limitToLast(60).on("value", snap => { fileIdx = snap.val() || {}; renderChat(); });
     db.ref("argo/config/drive").on("value", snap => mostraDrive(snap.val() || {}));
+    db.ref("argo/config/modello").on("value", snap => { const v = snap.val(); if (v && MODELLI[v] && v !== modello) scegliModello(v, false); });
     cfgRef = db.ref("argo/config/github");
     cfgRef.on("value", snap => {
       ghToken = snap.val() || null;
@@ -1873,6 +1893,33 @@ async function inviaCodiceDrive() {
   toast(r && (r.status === 204 || r.ok) ? "Sto collegando il Drive: tra circa un minuto arriva la notifica" : "GitHub non ha avviato il collegamento: riprova");
   if (r && (r.status === 204 || r.ok)) $("driveState").textContent = "collegamento in corso…";
 }
+
+// --- Modello di Argo (come il selettore della chat di Claude): vale per i messaggi dall'app ---
+const MODELLI = {
+  sonnet: { n: "Sonnet 5.5", d: "Veloce e bravo: va bene quasi sempre" },
+  opus: { n: "Opus 5.5", d: "Il più potente: report, conti, modifiche alle app. Più lento" },
+  haiku: { n: "Haiku 5.5", d: "Rapidissimo, per domande semplici" }
+};
+let modello = (() => { try { const m = localStorage.getItem("argo.modello"); return MODELLI[m] ? m : "sonnet"; } catch { return "sonnet"; } })();
+function mostraModello() {
+  $("modelNome").textContent = MODELLI[modello].n;
+  $("modelList").innerHTML = "";
+  for (const [k, m] of Object.entries(MODELLI)) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "mopt"; b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(k === modello));
+    b.innerHTML = `<b>${m.n}</b><span class="ok">✓</span><small>${m.d}</small>`;
+    b.onclick = () => { scegliModello(k, true); chiudiSheet(); toast("Modello: " + m.n); };
+    $("modelList").append(b);
+  }
+}
+function scegliModello(k, salva) {
+  if (!MODELLI[k]) return; modello = k;
+  try { localStorage.setItem("argo.modello", k); } catch {}
+  if (salva && typeof db !== "undefined" && db && unlocked) db.ref("argo/config/modello").set(k).catch(() => {});
+  mostraModello();
+}
+$("modelBtn").onclick = () => { mostraModello(); apriSheet("shModel"); };
+mostraModello();
 const APP_BUILD = window.APP_BUILD || "";
 $("ver").textContent = "Versione " + APP_BUILD;
 async function buildOnline() {
