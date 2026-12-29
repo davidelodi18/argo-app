@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-29.2';</script>
+<script>window.APP_BUILD='2026-12-29.3';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -340,7 +340,7 @@
   <div class="sheet-p" role="dialog" aria-label="Modello">
     <div class="sheet-h"><b>Modello di Argo</b><button class="sheet-x" data-close aria-label="Chiudi">✕</button></div>
     <div class="mlist" id="modelList"></div>
-    <p class="hint" style="margin:10px 4px 0">Vale per i prossimi messaggi da questa app, su tutti i tuoi dispositivi. Siri usa sempre Sonnet. Tutto rientra nel tuo abbonamento.</p>
+    <p class="hint" style="margin:10px 4px 0">Vale solo per questa chat (anche sugli altri dispositivi); ogni chat nuova parte con Sonnet. Siri usa sempre Sonnet. Tutto rientra nel tuo abbonamento.</p>
   </div>
 </div>
 
@@ -755,13 +755,14 @@ document.addEventListener("drop", e => {
   e.preventDefault(); aggiungiFile(f);
 });
 
-async function avvia(id, payload, codici) {
+async function avvia(id, payload, codici, mod) {
+  mod = MODELLI[mod] ? mod : modello;
   const node = db.ref("argo/richieste/" + id);
   try {
     const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}/dispatches`, {
       method: "POST",
       headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
-      body: JSON.stringify({ ref: "main", inputs: { id, messaggio: payload.slice(0, 60000), push: lsGetRaw("argo.push") || "", allegati: (codici || []).join(","), modello } })
+      body: JSON.stringify({ ref: "main", inputs: { id, messaggio: payload.slice(0, 60000), push: lsGetRaw("argo.push") || "", allegati: (codici || []).join(","), modello: mod } })
     });
     if (r.status === 204 || r.ok) node.update({ sessione: RUNS_URL, errore: null, avviata: Date.now(), payload: payload.slice(0, 60000), codici: codici || [] });
     else {
@@ -776,7 +777,7 @@ async function riprova(q) {
   if (!ghToken) { toast("Prima collega Argo"); return; }
   await db.ref("argo/richieste/" + q.id).update({ errore: null });
   toast("Riprovo…");
-  avvia(q.id, q.payload || `ID richiesta: ${q.id}\n\nNuovo messaggio di Davide:\n${q.testo}`, q.codici || []);
+  avvia(q.id, q.payload || `ID richiesta: ${q.id}\n\nNuovo messaggio di Davide:\n${q.testo}`, q.codici || [], q.modello || modelloChat(chatOf(q)));
 }
 // pulizia: allegati più vecchi di 7 giorni
 async function pulisciAllegati() {
@@ -804,7 +805,7 @@ async function send() {
   try {
     if (!curChat) {
       const cid = "c" + ora.toString(36) + Math.random().toString(36).slice(2, 6);
-      await db.ref("argo/chat/" + cid).set({ titolo: text.replace(/\s+/g, " ").slice(0, 48), creata: ora, agg: ora });
+      await db.ref("argo/chat/" + cid).set({ titolo: text.replace(/\s+/g, " ").slice(0, 48), creata: ora, agg: ora, modello });
       setChat(cid);
     } else db.ref("argo/chat/" + curChat).update({ agg: ora, arch: false });
     var codici = [], meta = [];
@@ -966,7 +967,7 @@ let apriRichiesta = new URLSearchParams(location.search).get("r");
 const chatOf = q => q.chat || LEGACY;
 const SIRI = "siri";
 const chatOrfana = r => /^siri/.test(r.id) ? SIRI : LEGACY;
-function setChat(id) { curChat = id; try { id ? localStorage.setItem("argo.chat", id) : localStorage.removeItem("argo.chat"); } catch {} renderChat.first = true; renderChat(); }
+function setChat(id) { curChat = id; modello = modelloChat(id); mostraModello(); try { id ? localStorage.setItem("argo.chat", id) : localStorage.removeItem("argo.chat"); } catch {} renderChat.first = true; renderChat(); }
 function elencoChat() {
   const m = {}, reqById = {};
   const nuova = (id, titolo) => (m[id] = m[id] || { id, titolo, arch: false, agg: 0, n: 0, unread: 0, ultimo: "" });
@@ -1840,7 +1841,6 @@ try {
     // indice degli allegati (solo i nomi: il contenuto si scarica quando lo apri)
     db.ref("argo/fileIdx").limitToLast(60).on("value", snap => { fileIdx = snap.val() || {}; renderChat(); });
     db.ref("argo/config/drive").on("value", snap => mostraDrive(snap.val() || {}));
-    db.ref("argo/config/modello").on("value", snap => { const v = snap.val(); if (v && MODELLI[v] && v !== modello) scegliModello(v, false); });
     cfgRef = db.ref("argo/config/github");
     cfgRef.on("value", snap => {
       ghToken = snap.val() || null;
@@ -1855,12 +1855,12 @@ try {
       requests = list;
       if (apriRichiesta) {
         const q = list.find(x => x.id === apriRichiesta);
-        if (q) { curChat = chatOf(q); try { localStorage.setItem("argo.chat", curChat); } catch {} renderChat.first = true; }
+        if (q) { curChat = chatOf(q); try { localStorage.setItem("argo.chat", curChat); } catch {} renderChat.first = true; modello = modelloChat(curChat); mostraModello(); }
         apriRichiesta = null; window.history.replaceState(null, "", location.pathname);
       }
       renderChat();
     });
-    db.ref("argo/chat").on("value", snap => { chats = snap.val() || {}; renderChat(); });
+    db.ref("argo/chat").on("value", snap => { chats = snap.val() || {}; const m = modelloChat(curChat); if (m !== modello) { modello = m; mostraModello(); } renderChat(); });
     setTimeout(pulisciAllegati, 5000);
   });
 } catch (e) {
@@ -1911,7 +1911,10 @@ const MODELLI = {
   opus: { n: "Opus 5.5", d: "Il più potente: report, conti, modifiche alle app. Più lento" },
   haiku: { n: "Haiku 5.5", d: "Rapidissimo, per domande semplici" }
 };
-let modello = (() => { try { const m = localStorage.getItem("argo.modello"); return MODELLI[m] ? m : "sonnet"; } catch { return "sonnet"; } })();
+// Ogni chat ha il suo modello (argo/chat/<id>/modello); la chat nuova parte con Sonnet finché non lo cambi.
+let modelloNuova = "sonnet";
+function modelloChat(id) { const m = id && chats[id] && chats[id].modello; return MODELLI[m] ? m : (id ? "sonnet" : modelloNuova); }
+let modello = modelloChat(curChat);
 function mostraModello() {
   $("modelNome").textContent = MODELLI[modello].n;
   $("modelList").innerHTML = "";
@@ -1919,14 +1922,14 @@ function mostraModello() {
     const b = document.createElement("button"); b.type = "button"; b.className = "mopt"; b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", String(k === modello));
     b.innerHTML = `<b>${m.n}</b><span class="ok">✓</span><small>${m.d}</small>`;
-    b.onclick = () => { scegliModello(k, true); chiudiSheet(); toast("Modello: " + m.n); };
+    b.onclick = () => { scegliModello(k, true); chiudiSheet(); toast("Modello di questa chat: " + m.n); };
     $("modelList").append(b);
   }
 }
 function scegliModello(k, salva) {
   if (!MODELLI[k]) return; modello = k;
-  try { localStorage.setItem("argo.modello", k); } catch {}
-  if (salva && typeof db !== "undefined" && db && unlocked) db.ref("argo/config/modello").set(k).catch(() => {});
+  if (!curChat) modelloNuova = k;
+  else if (salva && typeof db !== "undefined" && db && unlocked) db.ref("argo/chat/" + curChat).update({ modello: k }).catch(() => {});
   mostraModello();
 }
 $("modelBtn").onclick = () => { mostraModello(); apriSheet("shModel"); };
