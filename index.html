@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-29.1';</script>
+<script>window.APP_BUILD='2026-12-29.2';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -763,7 +763,7 @@ async function avvia(id, payload, codici) {
       headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
       body: JSON.stringify({ ref: "main", inputs: { id, messaggio: payload.slice(0, 60000), push: lsGetRaw("argo.push") || "", allegati: (codici || []).join(","), modello } })
     });
-    if (r.status === 204 || r.ok) node.update({ sessione: RUNS_URL, errore: null });
+    if (r.status === 204 || r.ok) node.update({ sessione: RUNS_URL, errore: null, avviata: Date.now(), payload: payload.slice(0, 60000), codici: codici || [] });
     else {
       const motivo = r.status === 401 ? "Token GitHub non valido: ricollega Argo"
         : r.status === 403 || r.status === 404 ? "Il token non ha il permesso Actions sulla repo argo"
@@ -1477,7 +1477,8 @@ function renderChat() {
     const w = document.createElement("div"); w.className = "work";
     const link = q.sessione ? ` <a href="${esc(q.sessione)}" target="_blank" rel="noopener">segui su GitHub</a>`
       : (q.modo === "code" ? ` <a href="${esc(codeUrl(q.id, q.testo, q.repos || []))}">apri in Code</a>` : "");
-    w.innerHTML = `<span class="dots"><i></i><i></i><i></i></span> Argo sta lavorando…${link}`;
+    w.innerHTML = `<span class="dots"><i></i><i></i><i></i></span> Argo sta lavorando…${link}` + (q.modo !== "code" ? ` · <button class="retry ferma">⏹ Ferma</button>` : "");
+    const fb = w.querySelector(".ferma"); if (fb) fb.onclick = () => ferma(q);
     box.append(w);
   });
   if (nearBottom || renderChat.first !== false) box.scrollTop = box.scrollHeight;
@@ -1930,6 +1931,52 @@ function scegliModello(k, salva) {
 }
 $("modelBtn").onclick = () => { mostraModello(); apriSheet("shModel"); };
 mostraModello();
+
+// ───────── Controllo delle esecuzioni su GitHub: si accorge dei messaggi interrotti e permette di fermarli
+async function trovaRun(id) {
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}/runs?per_page=40`, {
+    headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json" } });
+  if (!r.ok) return undefined;
+  const j = await r.json();
+  return (j.workflow_runs || []).find(x => (x.display_title || "") === "Argo " + id) || null;
+}
+async function ferma(q) {
+  if (!ghToken) { toast("Prima collega Argo"); return; }
+  try {
+    const run = await trovaRun(q.id);
+    if (run && run.status !== "completed") {
+      await fetch(`https://api.github.com/repos/${GH_REPO}/actions/runs/${run.id}/cancel`, { method: "POST",
+        headers: { Authorization: "Bearer " + ghToken, Accept: "application/vnd.github+json" } });
+    }
+    await db.ref("argo/richieste/" + q.id).update({ errore: "Fermato da te" });
+    toast("Fermato");
+  } catch { toast("Non riesco a fermarlo: controlla la connessione"); }
+}
+const controllati = {};
+async function controllaInCorso() {
+  if (!ghToken || !unlocked || document.visibilityState !== "visible") return;
+  const ora = Date.now();
+  const attesa = requests.filter(q => q.modo !== "code" && !q.errore && !replies.some(r => r.id === q.id)
+    && ora - (q.avviata || q.data || ora) > 3 * 60e3 && ora - (q.data || ora) < 3 * 864e5
+    && ora - (controllati[q.id] || 0) > 90e3);
+  for (const q of attesa.slice(0, 5)) {
+    controllati[q.id] = ora;
+    let run;
+    try { run = await trovaRun(q.id); } catch { return; }
+    if (run === undefined) return;               // GitHub non risponde: riprovo dopo
+    const node = db.ref("argo/richieste/" + q.id);
+    if (run === null) {                          // esecuzioni vecchie (senza id nel nome) o mai partite
+      if (q.avviata && ora - q.avviata > 10 * 60e3) node.update({ errore: "Argo non risulta partito" });
+      continue;
+    }
+    if (run.status !== "completed") continue;    // sta ancora lavorando (o è in coda)
+    const fine = Date.parse(run.updated_at || "") || ora;
+    if (run.conclusion === "success" && ora - fine < 2 * 60e3) continue;   // la risposta sta arrivando
+    node.update({ errore: run.conclusion === "cancelled" ? "Interrotto su GitHub"
+      : run.conclusion === "success" ? "Argo ha finito senza rispondere" : "Argo si è fermato per un errore" });
+  }
+}
+setInterval(controllaInCorso, 60e3);
 const APP_BUILD = window.APP_BUILD || "";
 $("ver").textContent = "Versione " + APP_BUILD;
 async function buildOnline() {
