@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-26.2';</script>
+<script>window.APP_BUILD='2026-12-29.1';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -795,6 +795,9 @@ async function send() {
   const daCaricare = allegati; allegati = []; disegnaTray();
   const id = newId(), repos = [...selected];
   const prima = contesto();
+  // allegati già mandati in questa chat: Argo li riceve di nuovo (dall'archivio), così non vanno rimandati
+  const giaInviati = requests.filter(q => curChat && chatOf(q) === curChat)
+    .flatMap(q => (q.allegati || []).filter(m => m && m.codice)).slice(-12);
   $("req").value = ""; updateSend();
   const node = db.ref("argo/richieste/" + id);
   const ora = Date.now();
@@ -811,7 +814,7 @@ async function send() {
         const k = codiceCasuale();
         await db.ref("argo/allegati/" + k).set({ nome: a.nome, tipo: a.tipo, dim: a.dim, dati: a.dati, ts: ora, richiesta: id });
         db.ref("argo/allegatiIdx/" + k).set(ora);
-        codici.push(k); meta.push({ nome: a.nome, tipo: a.tipo, dim: a.dim });
+        codici.push(k); meta.push({ nome: a.nome, tipo: a.tipo, dim: a.dim, codice: k });
       }
       $("hint").textContent = "";
     }
@@ -821,8 +824,10 @@ async function send() {
   if (!ghToken) { window.location.href = codeUrl(id, text, repos); return; }
   const repNota = repMode === "si" ? "\n\nDavide vuole la risposta CON un report visivo (rispondi.py --report)."
     : repMode === "no" ? "\n\nDavide vuole solo testo, senza report." : "";
-  const allNota = meta.length ? "\n\nAllegati (" + meta.length + "): " + meta.map(m => `${m.nome} (${m.tipo || "file"}, ${Math.max(1, Math.round(m.dim / 1024))} KB)`).join("; ")
-    + ". Scaricali con: python3 strumenti/scarica_allegati.py" : "";
+  const allNota = (meta.length ? "\n\nAllegati (" + meta.length + "): " + meta.map(m => `${m.nome} (${m.tipo || "file"}, ${Math.max(1, Math.round(m.dim / 1024))} KB)`).join("; ") : "")
+    + (giaInviati.length ? "\n\nAllegati mandati PRIMA in questa chat (" + giaInviati.length + "): " + giaInviati.map(m => m.nome).join("; ") : "")
+    + (meta.length || giaInviati.length ? ".\nScaricali con: python3 strumenti/scarica_allegati.py (prende sia i nuovi sia quelli di prima)" : "");
+  codici = codici.concat(giaInviati.map(m => "+" + m.codice));
   const payload = `ID richiesta: ${id}\nRepo indicate da Davide: ${repos.length ? repos.join(", ") : "nessuna in particolare"}\n\nConversazione recente:\n${prima}\n\nNuovo messaggio di Davide:\n${text}${repNota}${allNota}`;
   avvia(id, payload, codici);
 }
