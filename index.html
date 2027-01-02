@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2026-12-29.4';</script>
+<script>window.APP_BUILD='2027-01-02.1';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -1071,10 +1071,19 @@ const SILENZIO_MP3 = (() => {   // mezzo secondo di silenzio (WAV creato qui, se
   v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
   return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
 })();
-// iPhone: l'audio può partire da solo solo dopo un primo tocco: lo "sblocco" al primo tocco sull'app
-document.addEventListener("pointerdown", () => {
-  if (audioSbloccato) return; audioSbloccato = true;
-  try { audioArgo.src = SILENZIO_MP3; const p = audioArgo.play(); if (p) p.then(() => audioArgo.pause()).catch(() => {}); } catch {}
+// iPhone: l'audio può partire da solo solo dopo un primo tocco. Lo "sblocco" avviene solo quando tocchi
+// qualcosa che usa la voce (microfono, invio, 🔊), e in modalità "ambient": così non interrompe la musica.
+document.addEventListener("pointerdown", e => {
+  if (audioSbloccato) return;
+  const t = e.target && e.target.closest && e.target.closest('#mic, #send, #autoVoice, [data-a="say"]');
+  if (!t) return;
+  audioSbloccato = true;
+  try {
+    sessioneAudio("ambient");
+    audioArgo.muted = true; audioArgo.src = SILENZIO_MP3;
+    const fine = () => { try { audioArgo.pause(); } catch {} audioArgo.muted = false; if (!speakingId && !listening) sessioneAudio("auto"); };
+    const p = audioArgo.play(); if (p) p.then(fine).catch(fine); else fine();
+  } catch {}
 }, { capture: true });
 let fileIdx = {};
 const fileMem = {};
