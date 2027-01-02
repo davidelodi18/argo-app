@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2027-01-02.1';</script>
+<script>window.APP_BUILD='2027-01-02.2';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -157,10 +157,18 @@
   .btnform { display: grid; gap: 8px; margin-top: 12px; }
   .btnform input { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 11px; font: inherit; outline: none; }
   .btnform textarea { min-height: 70px; }
-  .bub.argo.hasrep { max-width: 100%; width: 100%; }
+  .bub.argo.hasrep { max-width: 100%; width: 100%; min-width: 0; overflow: hidden; }
   .repbadge { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--card); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 8px; margin-bottom: 6px; }
-  .rep { display: grid; gap: 12px; margin-top: 10px; white-space: normal; }
-  .rb { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .rep { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 10px; white-space: normal; min-width: 0; }
+  .rb { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
+  .rb .rl, .rb > div { font-size: 14px; line-height: 1.45; }
+  /* tabelle larghe sul telefono: ogni riga diventa una scheda "colonna: valore" */
+  .tcards { display: grid; gap: 8px; }
+  .tcard { background: var(--card2); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; }
+  .tcard b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .tcard .tr2 { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-top: 1px solid var(--line); }
+  .tcard .tr2 span:first-child { color: var(--muted); }
+  .tcard .tr2 span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
   .rt { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
   .kpi { background: var(--card2); border-radius: 10px; padding: 8px 10px; }
@@ -1297,6 +1305,11 @@ function disegnaReport(rep) {
       } else d.innerHTML = tit;
     } else if (b.tipo === "tabella") {
       const col = (b.colonne || []).slice(0, 6);
+      const righe = (b.righe || []).slice(0, 40);
+      if (col.length > 3 && window.innerWidth < 700) {
+        d.innerHTML = tit + `<div class="tcards">${righe.map(rw => `<div class="tcard"><b>${esc(String((rw || [])[0] ?? ""))}</b>${col.slice(1).map((c, j) => { const v = String((rw || [])[j + 1] ?? "").trim(); return v && v !== "–" && v !== "-" ? `<div class="tr2"><span>${esc(String(c))}</span><span>${esc(v)}</span></div>` : ""; }).join("")}</div>`).join("")}</div>`;
+        box.append(d); return;
+      }
       d.innerHTML = tit + `<div class="tw"><table><thead><tr>${col.map(c => `<th>${esc(String(c))}</th>`).join("")}</tr></thead><tbody>${(b.righe || []).slice(0, 40).map(rw => `<tr>${(rw || []).slice(0, 6).map(c => `<td>${esc(String(c ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else if (b.tipo === "lista") {
       d.innerHTML = tit + `<ul class="rl">${(b.items || []).slice(0, 30).map(x => `<li>${esc(String(x))}</li>`).join("")}</ul>`;
