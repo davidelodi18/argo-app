@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <script>(function(){try{var t=localStorage.getItem('argo.theme')||'auto';var d=t==='scuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
-<script>window.APP_BUILD='2027-01-02.2';</script>
+<script>window.APP_BUILD='2027-01-02.3';</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -157,7 +157,8 @@
   .btnform { display: grid; gap: 8px; margin-top: 12px; }
   .btnform input { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 11px; font: inherit; outline: none; }
   .btnform textarea { min-height: 70px; }
-  .bub.argo.hasrep { max-width: 100%; width: 100%; min-width: 0; overflow: hidden; }
+  .bub.argo.hasrep { max-width: 100%; width: 100%; min-width: 0; flex-shrink: 0; }
+  .bub { flex-shrink: 0; }
   .repbadge { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--card); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 8px; margin-bottom: 6px; }
   .rep { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 10px; white-space: normal; min-width: 0; }
   .rb { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
@@ -1487,7 +1488,7 @@ function renderChat() {
     }
     box.append(me);
     const mm = document.createElement("div"); mm.className = "meta2 me";
-    mm.textContent = fmtDate(q.data) + (q.repos && q.repos.length ? " · " + q.repos.join(", ") : "");
+    mm.textContent = fmtDate(q.data) + (q.repos && q.repos.length ? " · " + (q.repos.length > 3 ? q.repos.length + " app" : q.repos.join(", ")) : "");
     box.append(mm);
     const r = rs.find(x => x.id === q.id);
     if (r) { argoBubble(r); return; }
